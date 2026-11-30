@@ -2663,6 +2663,34 @@ step('รูปปฏิทิน: เฉพาะ 4 คน ไม่มีต�
       "scale:2,\n      onclone: doc=>{ /* cal-export-clean */ doc.querySelectorAll('#calCapture .cal-unassigned, #calCapture .cal-chip-eps').forEach(x=>x.remove()); }}).then(canvas=>{", 'onclone');
 });
 
+// ================= 68) ปุ่ม "งานค้างของฉัน" =================
+// เดิม: โหมดเฉพาะงานค้างล้างตัวกรองคน และเลือกคนแล้วโหมดงานค้างหลุด -> ดูงานค้างของตัวเองไม่ได้
+// ใหม่: ปุ่ม ⚠️ งานค้างของฉัน (N) = ตัวกรองคน + เฉพาะงานค้าง · ถ้ากรองคนอยู่ นับเฉพาะตอนที่คนนั้นต้องเคลียร์
+step('ปุ่มงานค้างของฉัน', 'function showMyPending(', () => {
+  rep('  if(showOnlyPending && pendingEpCount(item)===0) return false;',
+      '  if(showOnlyPending && (personFilter===\'ทั้งหมด\' ? pendingEpCount(item)===0 : !pendingEpsByPerson(item)[personFilter])) return false;', 'filter');
+  rep('title="ตั้งว่าฉันคือใคร">⚙️</div>',
+      'title="ตั้งว่าฉันคือใคร">⚙️</div>\n      <div class="filter-chip ${showOnlyPending && myPerson && personFilter===myPerson?\'active\':\'\'}" onclick="showMyPending()" title="เฉพาะเรื่องที่ฉันมีตอนค้างต้องเคลียร์">⚠️ งานค้างของฉัน${myPerson ? \' (\' + myPendingEpTotal() + \')\' : \'\'}</div>', 'chip');
+  rep('⚠️ เฉพาะงานค้าง (กดเพื่อออก)',
+      '⚠️ เฉพาะงานค้าง${personFilter!==\'ทั้งหมด\' ? \'ของ\' + esc(personFilter) : \'\'} (กดเพื่อออก)', 'label');
+  rep('function matchesFilters(item){',
+`// จำนวนตอนค้างที่ฉันต้องเคลียร์ (รวมตอนค้างที่ติดชื่อฉันในเรื่องของคนอื่น)
+function myPendingEpTotal(){
+  if(!myPerson) return 0;
+  return recurring.reduce((n, r)=>n + (isEffectivelyDropped(r) && !pendingEpCount(r) ? 0 : (pendingEpsByPerson(r)[myPerson] || 0)), 0);
+}
+function showMyPending(){
+  if(!myPerson){ promptSetMe(); return; }
+  if(showOnlyPending && personFilter === myPerson){ showOnlyPending = false; renderRecurring(); return; }   // กดซ้ำ = ออก
+  personFilter = myPerson;
+  dayFilter = 'ทั้งหมด';
+  showDropped = false;
+  showOnlyPending = true;
+  renderRecurring();
+}
+function matchesFilters(item){`, 'helpers');
+}, { staging: true });
+
 // ================= เว็บทดลอง: ข้อมูลแยก (key stg_) + แถบบอก =================
 // ขั้นนี้ไม่มีวันเข้าเว็บหลัก
 step('เว็บทดลอง: key stg_ + แถบบอก', 'const STAGING_KEY_PREFIX', () => {
