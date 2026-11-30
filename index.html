@@ -3713,9 +3713,10 @@ function toggleShowDropped(){ showDropped=!showDropped; showOnlyPending=false; r
 
 // ===== "ฉันคือใคร" + งานของฉัน =====
 async function promptSetMe(){
-  const choice = await uiPrompt('พิมพ์ชื่อของคุณ (เหนือ / บิ๊ก / ยูตะ / น๊อต) · เว้นว่างเพื่อล้าง', {value: myPerson, placeholder:'เช่น บิ๊ก'});
+  const opts = PEOPLE.map(p=>({ value: p, label: p + (p === myPerson ? ' ⭐' : ''), bg: 'var(--' + PERSON_COLOR[p] + '-bg)', fg: 'var(--' + PERSON_COLOR[p] + ')' }));
+  if(myPerson) opts.push({ value: '', label: 'ล้าง', hint: 'ไม่ระบุว่าเป็นใคร', bg: 'var(--gray-bg)', fg: 'var(--ink-soft)' });
+  const choice = await uiPick('ฉันคือใคร', 'เลือกชื่อของคุณ (จำไว้เฉพาะเครื่องนี้)', opts);
   if(choice === null) return;
-  if(choice && !PEOPLE.includes(choice)){ showToast('ชื่อต้องเป็น เหนือ / บิ๊ก / ยูตะ / น๊อต'); return; }
   myPerson = choice;
   try{ await window.storage.set('me', myPerson, false); }catch(e){}
   if(myPerson) personFilter = myPerson;

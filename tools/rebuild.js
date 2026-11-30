@@ -2679,8 +2679,8 @@ function myPendingEpTotal(){
   if(!myPerson) return 0;
   return recurring.reduce((n, r)=>n + (isEffectivelyDropped(r) && !pendingEpCount(r) ? 0 : (pendingEpsByPerson(r)[myPerson] || 0)), 0);
 }
-function showMyPending(){
-  if(!myPerson){ promptSetMe(); return; }
+async function showMyPending(){
+  if(!myPerson){ await promptSetMe(); if(!myPerson) return; }   // เลือกชื่อแล้วเข้าโหมดงานค้างต่อเลย
   if(showOnlyPending && personFilter === myPerson){ showOnlyPending = false; renderRecurring(); return; }   // กดซ้ำ = ออก
   personFilter = myPerson;
   dayFilter = 'ทั้งหมด';
@@ -2690,6 +2690,17 @@ function showMyPending(){
 }
 function matchesFilters(item){`, 'helpers');
 }, { staging: true });
+
+// ================= 69) ตั้ง "ฉันคือใคร" ด้วยปุ่มเลือกชื่อ แทนการพิมพ์ =================
+step('ตั้งฉันคือใคร: เลือกชื่อ', 'เลือกชื่อของคุณ', () => {
+  rep(`  const choice = await uiPrompt('พิมพ์ชื่อของคุณ (เหนือ / บิ๊ก / ยูตะ / น๊อต) · เว้นว่างเพื่อล้าง', {value: myPerson, placeholder:'เช่น บิ๊ก'});
+  if(choice === null) return;
+  if(choice && !PEOPLE.includes(choice)){ showToast('ชื่อต้องเป็น เหนือ / บิ๊ก / ยูตะ / น๊อต'); return; }`,
+`  const opts = PEOPLE.map(p=>({ value: p, label: p + (p === myPerson ? ' ⭐' : ''), bg: 'var(--' + PERSON_COLOR[p] + '-bg)', fg: 'var(--' + PERSON_COLOR[p] + ')' }));
+  if(myPerson) opts.push({ value: '', label: 'ล้าง', hint: 'ไม่ระบุว่าเป็นใคร', bg: 'var(--gray-bg)', fg: 'var(--ink-soft)' });
+  const choice = await uiPick('ฉันคือใคร', 'เลือกชื่อของคุณ (จำไว้เฉพาะเครื่องนี้)', opts);
+  if(choice === null) return;`, 'promptSetMe');
+});
 
 // ================= เว็บทดลอง: ข้อมูลแยก (key stg_) + แถบบอก =================
 // ขั้นนี้ไม่มีวันเข้าเว็บหลัก
