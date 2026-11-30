@@ -2689,7 +2689,7 @@ async function showMyPending(){
   renderRecurring();
 }
 function matchesFilters(item){`, 'helpers');
-}, { staging: true });
+});
 
 // ================= 69) ตั้ง "ฉันคือใคร" ด้วยปุ่มเลือกชื่อ แทนการพิมพ์ =================
 step('ตั้งฉันคือใคร: เลือกชื่อ', 'เลือกชื่อของคุณ', () => {

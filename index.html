@@ -3526,12 +3526,26 @@ function dayPillStyle(day){
   return `background:${bg};color:${fg}`;
 }
 
+// จำนวนตอนค้างที่ฉันต้องเคลียร์ (รวมตอนค้างที่ติดชื่อฉันในเรื่องของคนอื่น)
+function myPendingEpTotal(){
+  if(!myPerson) return 0;
+  return recurring.reduce((n, r)=>n + (isEffectivelyDropped(r) && !pendingEpCount(r) ? 0 : (pendingEpsByPerson(r)[myPerson] || 0)), 0);
+}
+async function showMyPending(){
+  if(!myPerson){ await promptSetMe(); if(!myPerson) return; }   // เลือกชื่อแล้วเข้าโหมดงานค้างต่อเลย
+  if(showOnlyPending && personFilter === myPerson){ showOnlyPending = false; renderRecurring(); return; }   // กดซ้ำ = ออก
+  personFilter = myPerson;
+  dayFilter = 'ทั้งหมด';
+  showDropped = false;
+  showOnlyPending = true;
+  renderRecurring();
+}
 function matchesFilters(item){
   // เรื่องที่ดรอปจริง (ทำเครื่องหมาย + ไม่มีตอนค้าง) จะซ่อนไว้ ยกเว้นเปิดโหมดดูเรื่องดรอป
   const effDropped = isEffectivelyDropped(item);
   if(effDropped && !showDropped) return false;
   if(showDropped && !effDropped) return false;
-  if(showOnlyPending && pendingEpCount(item)===0) return false; // โหมดดูเฉพาะงานค้าง
+  if(showOnlyPending && (personFilter==='ทั้งหมด' ? pendingEpCount(item)===0 : !pendingEpsByPerson(item)[personFilter])) return false; // โหมดดูเฉพาะงานค้าง
   if(dayFilter!=='ทั้งหมด' && !itemDays(item).includes(dayFilter) && !(dayFilter===todayThaiDay() && isDateToday(item))) return false;
   if(personFilter!=='ทั้งหมด' && !isPersonInvolved(item, personFilter)) return false;
   if(searchText){
@@ -3606,8 +3620,9 @@ function renderRecurring(){
       <div class="filter-chip ${personFilter===myPerson && myPerson?'active':''}" style="${myPerson?'':'opacity:.5'}"
            onclick="${myPerson?`setPersonFilter('${esc(myPerson)}')`:'promptSetMe()'}">⭐ งานของฉัน${myPerson?' ('+esc(myPerson)+')':''}</div>
       <div class="filter-chip" onclick="promptSetMe()" title="ตั้งว่าฉันคือใคร">⚙️</div>
+      <div class="filter-chip ${showOnlyPending && myPerson && personFilter===myPerson?'active':''}" onclick="showMyPending()" title="เฉพาะเรื่องที่ฉันมีตอนค้างต้องเคลียร์">⚠️ งานค้างของฉัน${myPerson ? ' (' + myPendingEpTotal() + ')' : ''}</div>
       <div class="filter-chip ${showDropped?'active':''}" onclick="toggleShowDropped()">${showDropped?'⬅ กลับงานปกติ':'📥 ดูเรื่องดรอป/จบ'}</div>
-      ${showOnlyPending?`<div class="filter-chip active" style="background:#c0392b;color:#fff;border-color:#c0392b;" onclick="setDayFilter('ทั้งหมด')">⚠️ เฉพาะงานค้าง (กดเพื่อออก)</div>`:''}
+      ${showOnlyPending?`<div class="filter-chip active" style="background:#c0392b;color:#fff;border-color:#c0392b;" onclick="setDayFilter('ทั้งหมด')">⚠️ เฉพาะงานค้าง${personFilter!=='ทั้งหมด' ? 'ของ' + esc(personFilter) : ''} (กดเพื่อออก)</div>`:''}
     </div>
     <div class="chip-scroll" style="margin-bottom:6px;">
       <div class="filter-chip" style="background:${autoTodayFilter?'var(--green-bg)':'transparent'};color:${autoTodayFilter?'var(--green)':'var(--ink-soft)'};border-color:${autoTodayFilter?'var(--green)':'var(--line)'};" onclick="toggleAutoToday()" title="เปิดเว็บแล้วกรองมาที่วันนี้อัตโนมัติ">${autoTodayFilter?'📍 วันนี้อัตโนมัติ: เปิด':'📍 วันนี้อัตโนมัติ: ปิด'}</div>
