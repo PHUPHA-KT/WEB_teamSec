@@ -2702,6 +2702,74 @@ step('ตั้งฉันคือใคร: เลือกชื่อ', '�
   if(choice === null) return;`, 'promptSetMe');
 });
 
+// ================= 70) ทีม2: tag ทีม2 + ตารางทีม2 ในปฏิทิน =================
+// เรื่อง item.team === 2 แยกจากทีมหลัก (ไม่นับในการ์ด 4 คน, สถิติ, ผ่านวันยังไม่ทำ, ตรวจจบซี, กล่องไม่ระบุคน)
+// สมาชิกทีม2 = ชุดข้อมูลใหม่ team2_members ในก้อน appdata (sync/merge/backup เหมือนชุดอื่น)
+step('ทีม2', 'function team2CalendarHtml(', () => {
+  const js = fs.readFileSync(path.join(__dirname, 'team2.js'), 'utf8').replace(/\n$/, '');
+  rep('function pendingEpCount(item){', () => js + '\n\nfunction pendingEpCount(item){', 'helpers');
+
+  // ชุดข้อมูล team2_members
+  rep('let newStoryHistory = [];', 'let team2Members = [];   // สมาชิกทีม2 [{id, name}]\nlet newStoryHistory = [];', 'declare');
+  rep(",'activity','new_story_history'];", ",'activity','new_story_history','team2_members'];", 'DATA_KEYS');
+  rep("    case 'new_story_history': return newStoryHistory;", "    case 'new_story_history': return newStoryHistory;\n    case 'team2_members': return team2Members;", 'getColl');
+  rep("    case 'new_story_history': newStoryHistory = v; break;", "    case 'new_story_history': newStoryHistory = v; break;\n    case 'team2_members': team2Members = v; break;", 'setColl');
+  rep("  newStoryHistory = (app && Array.isArray(app.new_story_history)) ? app.new_story_history : [];",
+      "  newStoryHistory = (app && Array.isArray(app.new_story_history)) ? app.new_story_history : [];\n  team2Members    = (app && Array.isArray(app.team2_members))     ? app.team2_members : [];", 'loadAll');
+  rep("  lastSeen['new_story_history'] = JSON.stringify(newStoryHistory);",
+      "  lastSeen['new_story_history'] = JSON.stringify(newStoryHistory);\n  lastSeen['team2_members'] = JSON.stringify(team2Members);", 'snapshotAll');
+  rep('      new_story_history: newStoryHistory\n', '      new_story_history: newStoryHistory,\n      team2_members: team2Members\n', 'export');
+  rep('  if(Array.isArray(d.new_story_history)) newStoryHistory = d.new_story_history;',
+      '  if(Array.isArray(d.new_story_history)) newStoryHistory = d.new_story_history;\n  if(Array.isArray(d.team2_members)) team2Members = d.team2_members;', 'import restore');
+  rep('      new_story_history: newStoryHistory || [],\n', '      new_story_history: newStoryHistory || [],\n      team2_members: team2Members || [],\n', 'import write');
+
+  // หน้าแก้ไขเรื่อง: ติ๊ก ทีม2 แล้วเลือกคนจากทีม2
+  rep('<div class="field"><label>คนทำ</label>',
+      '<div class="field"><label>คนทำ <span class="team2-check"><input type="checkbox" id="rTeam2" onchange="setPersonField(this.checked, \'\')"> 🏷 ทีม2</span></label>', 'modal field');
+  rep("  document.getElementById('rPerson').value = item ? (item.person||'') : '';",
+      "  setPersonField(isTeam2(item), item ? (item.person||'') : '');", 'modal open');
+  rep("    person: document.getElementById('rPerson').value,\n",
+      "    person: document.getElementById('rPerson').value,\n    team: document.getElementById('rTeam2').checked ? 2 : undefined,\n", 'modal save');
+  rep('    Object.assign(item, data); // เก็บ status, ตอนค้าง, ฯลฯ ไว้เหมือนเดิม\n',
+      '    Object.assign(item, data); // เก็บ status, ตอนค้าง, ฯลฯ ไว้เหมือนเดิม\n    if(item.team === undefined) delete item.team;\n', 'modal save tag');
+
+  // ปฏิทิน: ทีมหลักไม่รวมทีม2 + ตารางทีม2 ด้านล่าง
+  rep("  const unassigned = active.filter(r=>!PEOPLE.includes(r.person) && String(r.code || '').trim().startsWith('0-'));",
+      "  const unassigned = active.filter(r=>!PEOPLE.includes(r.person) && !isTeam2(r) && String(r.code || '').trim().startsWith('0-'));", 'cal unassigned');
+  rep("  const noOwner = recurring.filter(r=>!PEOPLE.includes(r.person) && !isEffectivelyDropped(r)",
+      "  const noOwner = recurring.filter(r=>!PEOPLE.includes(r.person) && !isTeam2(r) && !isEffectivelyDropped(r)", 'tray');
+  rep('    <div id="calCapture">${html}</div>`;', '    <div id="calCapture">${html}</div>\n    ${team2CalendarHtml(active)}`;', 'cal team2');
+  // ลากข้ามทีม: tag ตามการ์ดปลายทาง
+  rep('  item.person = person;\n  if(collapse){',
+      '  item.person = person;\n  if(PEOPLE.includes(person)) delete item.team; else if(team2Names().includes(person)) item.team = 2;\n  if(collapse){', 'move team');
+  rep("  document.getElementById('rPerson').value = person;\n",
+      "  setPersonField(!PEOPLE.includes(person) && team2Names().includes(person), person);\n", 'place new');
+
+  // งานประจำ: ทีม2 แยกหัวข้อท้ายสุด
+  rep("    const key = PEOPLE.includes(item.person) ? item.person : '';\n    groups[key].push(item);",
+      "    const key = isTeam2(item) ? 'T2:' + (team2Names().includes(item.person) ? item.person : '') : (PEOPLE.includes(item.person) ? item.person : '');\n    (groups[key] = groups[key] || []).push(item);", 'group');
+  rep("  const order = [...PEOPLE, ''];\n", "  const order = [...PEOPLE, '', ...team2Names().map(n=>'T2:' + n), 'T2:'];\n", 'order');
+  rep("    const items = groups[person];\n    if(!items.length) return;", "    const items = groups[person] || [];\n    if(!items.length) return;", 'order safe');
+  rep("    const color = person ? PERSON_COLOR[person] : 'gray';\n    const label = person || 'ยังไม่ระบุคนทำ';",
+      "    const t2 = person.startsWith('T2:');\n    const color = t2 ? 'team2' : (person ? PERSON_COLOR[person] : 'gray');\n    const label = t2 ? '🏷 ทีม2 · ' + esc(person.slice(3) || 'ยังไม่ระบุคนทำ') : (person || 'ยังไม่ระบุคนทำ');", 'section head');
+
+  // ไม่นับทีม2 ในสถิติทีมหลัก / ผ่านวันยังไม่ทำ
+  rep('function renderStats(){\n  const active = recurring.filter(r=>!isEffectivelyDropped(r));',
+      'function renderStats(){\n  const active = recurring.filter(r=>!isEffectivelyDropped(r) && !isTeam2(r));', 'stats');
+  rep('    if(isEffectivelyDropped(item) || isPaused(item)) return;\n    if(personFilter !== ',
+      '    if(isEffectivelyDropped(item) || isPaused(item) || isTeam2(item)) return;\n    if(personFilter !== ', 'missed');
+
+  rep('  .cal-noowner-chip{ border-style:dashed; }',
+      `  .cal-noowner-chip{ border-style:dashed; }
+  :root{ --team2:#0e7c86; }
+  .cal-head-team2{ background:var(--team2); }
+  .cal-team2-wrap{ margin-top:22px; }
+  .cal-team2-bar{ display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; font-size:17px; font-weight:800; color:var(--team2); }
+  .cal-team2-bar small{ font-size:12.5px; font-weight:600; color:var(--ink-soft); margin-left:6px; }
+  .team2-check{ margin-left:10px; font-weight:600; font-size:12.5px; color:var(--team2); cursor:pointer; white-space:nowrap; }
+  .team2-check input{ vertical-align:middle; }`, 'css');
+}, { staging: true });
+
 // ================= เว็บทดลอง: ข้อมูลแยก (key stg_) + แถบบอก =================
 // ขั้นนี้ไม่มีวันเข้าเว็บหลัก
 step('เว็บทดลอง: key stg_ + แถบบอก', 'const STAGING_KEY_PREFIX', () => {
