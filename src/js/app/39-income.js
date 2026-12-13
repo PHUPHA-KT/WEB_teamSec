@@ -85,6 +85,8 @@ function renderIncome(){
       <input type="month" value="${month}" onchange="if(this.value){incomeMonth=this.value;renderIncome()}" class="inc-month">
       <button class="btn btn-ghost" onclick="incomeMonth=shiftMonth(incomeMonth,1);renderIncome()">▶</button>
       <div class="filter-chip ${incomeShowAll ? 'active' : ''}" onclick="incomeShowAll=!incomeShowAll;renderIncome()">${incomeShowAll ? '✓ ' : ''}รวมเรื่องดรอป/จบ</div>
+      <button class="btn btn-ghost" onclick="exportIncomeXlsx()" title="ดาวน์โหลดตารางเดือนนี้เป็นไฟล์ Excel">📤 Export Excel</button>
+      <button class="btn btn-ghost" onclick="importIncomeXlsx()" title="นำเข้ายอดรายได้จากไฟล์ Excel/CSV: ต้องมีคอลัมน์ รหัส และ รายได้ (เดือน ไม่บังคับ)">📥 Import Excel</button>
     </div>
     <div class="coin-note">กรอกรายได้ของแต่ละเรื่องในเดือนนี้ (บาท) — บันทึกเองเมื่อกดออกจากช่อง · ค่าเหรียญคิดจากตอนที่ใส่ตอนค้างในเดือนนี้ × ราคาเฉลี่ยต่อเหรียญ · ${viewTeam ? 'แสดงเฉพาะ' + esc(teamName(viewTeam)) + ' (สลับทีมที่แถบบนสุด)' : 'แสดงทุกทีม'}</div>
     <div class="table-wrap"><table class="data-table inc-table">
@@ -116,4 +118,74 @@ async function setIncome(storyId, raw){
   const i = inputs.findIndex(x=>x.dataset.id === storyId);
   if(i >= 0 && inputs[i + 1]) inputs[i + 1].focus();
   await persistData(false);
+}
+
+// ===== Excel: export ตารางเดือนที่ดูอยู่ / import ยอดรายได้ (คอลัมน์ รหัส + รายได้ · เดือน ไม่บังคับ) =====
+function exportIncomeXlsx(){
+  const month = incomeMonth, cost = coinCostByStory(month);
+  const rows = [['เดือน', 'รหัส', 'เรื่อง', 'ทีม', 'รายได้', 'ค่าเหรียญ', 'กำไร']];
+  document.querySelectorAll('.inc-input').forEach(inp=>{
+    const r = recurring.find(x=>x.id === inp.dataset.id);
+    if(!r) return;
+    const e = incomeEntry(r.id, month);
+    const amt = e ? Number(e.amount || 0) : 0, c = Math.round(cost[r.id] ? cost[r.id].baht : 0);
+    rows.push([month, r.code || '', displayName(r), teamName(e ? e.team : teamOf(r)), amt || '', c || '', amt || c ? amt - c : '']);
+  });
+  const tag = viewTeam ? teamName(viewTeam) : 'ทุกทีม';
+  downloadXlsx(`รายได้-${tag}-${month}.xlsx`, `รายได้ ${month}`, rows, [10, 14, 36, 10, 12, 12, 12]);
+}
+function importIncomeXlsx(){
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = '.xlsx,.csv';
+  inp.onchange = ()=>{ if(inp.files[0]) importIncomeFile(inp.files[0]); };
+  inp.click();
+}
+function cellMonth(v, fallback){
+  if(typeof v === 'number' && v > 20000){   // วันที่แบบ Excel (นับวันจาก 1899-12-30)
+    const d = new Date(Math.round((v - 25569) * 86400000));
+    return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0');
+  }
+  const m = /(\d{4})[-/.](\d{1,2})/.exec(String(v || ''));
+  return m ? m[1] + '-' + m[2].padStart(2, '0') : fallback;
+}
+async function importIncomeFile(file){
+  let rows;
+  try{ rows = await readSheetFile(file); }catch(e){ showToast('อ่านไฟล์ไม่ได้ — ' + (e.message || e)); return; }
+  const norm = s => String(s == null ? '' : s).trim().toLowerCase();
+  const hi = rows.findIndex(r=>r.some(c=>norm(c).includes('รหัส')) && r.some(c=>norm(c).includes('รายได้')));
+  if(hi < 0){ showToast('ไม่พบหัวตาราง — ต้องมีคอลัมน์ "รหัส" และ "รายได้"'); return; }
+  const H = rows[hi].map(norm);
+  const cCode = H.findIndex(h=>h.includes('รหัส')), cAmt = H.findIndex(h=>h.includes('รายได้')), cMonth = H.findIndex(h=>h.includes('เดือน'));
+  const plan = [], notFound = [], dup = [];
+  rows.slice(hi + 1).forEach(r=>{
+    const code = String(r[cCode] == null ? '' : r[cCode]).trim();
+    const raw = r[cAmt];
+    const amt = typeof raw === 'number' ? raw : parseFloat(String(raw || '').replace(/[,฿\s]/g, ''));
+    if(!code || !amt) return;
+    const hits = recurring.filter(x=>norm(x.code) === norm(code));
+    if(!hits.length){ notFound.push(code); return; }
+    if(hits.length > 1){ dup.push(code); return; }
+    plan.push({ r: hits[0], amt, month: cellMonth(cMonth >= 0 ? r[cMonth] : '', incomeMonth) });
+  });
+  if(!plan.length){ showToast('ไม่มีแถวที่ใส่ได้' + (notFound.length ? ' — ไม่พบรหัส: ' + notFound.slice(0, 5).join(', ') : '')); return; }
+  const months = [...new Set(plan.map(p=>p.month))].sort();
+  const changed = plan.filter(p=>{ const e = incomeEntry(p.r.id, p.month); return !e || Number(e.amount) !== p.amt; });
+  const total = plan.reduce((s, p)=>s + p.amt, 0);
+  const msg = `ไฟล์ ${file.name}\nเดือน: ${months.map(monthThaiLabel).join(', ')}\nใส่ได้ ${plan.length} เรื่อง (เปลี่ยนจากเดิม ${changed.length}) · รวม ${money(total)}`
+    + (notFound.length ? `\nไม่พบรหัส ${notFound.length}: ${notFound.slice(0, 8).join(', ')}${notFound.length > 8 ? ' …' : ''}` : '')
+    + (dup.length ? `\nรหัสซ้ำหลายเรื่อง (ข้าม) ${dup.length}: ${dup.slice(0, 8).join(', ')}` : '')
+    + '\n\nยอดของเรื่องที่มีอยู่แล้วจะถูกแทนด้วยยอดในไฟล์';
+  if(!await uiConfirm(msg, 'นำเข้ารายได้')) return;
+  const now = new Date().toISOString(), by = myPerson || currentUserName() || '';
+  changed.forEach(p=>{
+    const e = incomeEntry(p.r.id, p.month);
+    if(e){ e.amount = p.amt; e.at = now; e.by = by; }
+    else income.push({ id: uid('in'), month: p.month, storyId: p.r.id, code: p.r.code || '', team: teamOf(p.r), amount: p.amt, at: now, by });
+  });
+  logActivity(`นำเข้ารายได้จาก Excel ${months.map(monthThaiLabel).join(', ')} · ${changed.length} เรื่อง · รวม ${money(total)}`);
+  if(months.length === 1) incomeMonth = months[0];
+  renderIncome();
+  await persistData(false);
+  showToast(`นำเข้าแล้ว ${changed.length} เรื่อง`);
 }
