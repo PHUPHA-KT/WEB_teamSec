@@ -4537,9 +4537,11 @@ async function saveNewRecurring(){
     const item = recurring.find(r=>r.id===editingRecurringId);
     if(!item){ showToast('เรื่องนี้ถูกลบไปแล้ว'); closeModal('modalRecurring'); return; }
     if(data.person !== item.person && !(await resolveBacklogOnReassign(item, data.person))) return;   // ปิดกล่อง = ไม่บันทึก
+    const oldPer = coinsPerEp(item);
     Object.assign(item, data); // เก็บ status, ตอนค้าง, ฯลฯ ไว้เหมือนเดิม
     setTeam(item, item.team);
     if(item.coinsPerEp === undefined) delete item.coinsPerEp;
+    if(coinsPerEp(item) !== oldPer) await recalcCoinUse(item);   // แก้เหรียญต่อตอน -> ถามว่าคิดตอนที่ใส่ไปแล้วใหม่ไหม
     normalizeDays(item);
   } else {
     recurring.push({ id: uid('r'), ...data, chapter:'', status:'pending', pendingSinceDate:null, pendingEpisodes:[] });
@@ -5697,6 +5699,20 @@ function recordCoinUse(item, eps){
   const now = new Date();
   coinUsage.push({ id: uid('cu'), at: now.toISOString(), date: todayDateStr(), team: teamOf(item), platform: p,
     coins: per * eps.length, eps: eps.map(e=>String(e)), code: item.code || '', storyId: item.id, by: myPerson || currentUserName() || '' });
+}
+
+// แก้เหรียญต่อตอนของเรื่องทีหลัง: คิดตอนที่ใส่ไปแล้วของเรื่องนี้ใหม่ตามค่าใหม่ (ถามก่อน)
+// เฉพาะรายการที่ระบบบันทึกเองจากตอนค้าง (มีเลขตอน) — รายการที่ใส่เองไม่แตะ
+async function recalcCoinUse(item){
+  const per = coinsPerEp(item);
+  const rows = coinUsage.filter(u=>u.storyId === item.id && u.eps && u.eps.length && u.coins !== per * u.eps.length);
+  if(!per || !rows.length) return;
+  const before = rows.reduce((s, u)=>s + Number(u.coins || 0), 0);
+  const after = rows.reduce((s, u)=>s + per * u.eps.length, 0);
+  const name = displayName(item) || item.code || '';
+  if(!await uiConfirm(`คิดเหรียญของตอนที่ใส่ไปแล้วใหม่ด้วยไหม?\n"${name}" ${rows.length} รายการ (${rows.reduce((s, u)=>s + u.eps.length, 0)} ตอน): ${fmtCoin(before)} → ${fmtCoin(after)} เหรียญ\nไม่คิดใหม่ = รายการเดิมคงเดิม ค่าใหม่ใช้กับตอนที่ใส่ต่อจากนี้`, 'คิดใหม่')) return;
+  rows.forEach(u=>{ u.coins = per * u.eps.length; });
+  logActivity(`คิดเหรียญใหม่ "${name}" ${fmtCoin(before)} → ${fmtCoin(after)} (ตอนละ ${per})`);
 }
 
 // ราคาเฉลี่ย (บาท/เหรียญ) จากรายการเติมที่ใส่จำนวนเหรียญ

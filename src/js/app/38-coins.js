@@ -38,6 +38,20 @@ function recordCoinUse(item, eps){
     coins: per * eps.length, eps: eps.map(e=>String(e)), code: item.code || '', storyId: item.id, by: myPerson || currentUserName() || '' });
 }
 
+// แก้เหรียญต่อตอนของเรื่องทีหลัง: คิดตอนที่ใส่ไปแล้วของเรื่องนี้ใหม่ตามค่าใหม่ (ถามก่อน)
+// เฉพาะรายการที่ระบบบันทึกเองจากตอนค้าง (มีเลขตอน) — รายการที่ใส่เองไม่แตะ
+async function recalcCoinUse(item){
+  const per = coinsPerEp(item);
+  const rows = coinUsage.filter(u=>u.storyId === item.id && u.eps && u.eps.length && u.coins !== per * u.eps.length);
+  if(!per || !rows.length) return;
+  const before = rows.reduce((s, u)=>s + Number(u.coins || 0), 0);
+  const after = rows.reduce((s, u)=>s + per * u.eps.length, 0);
+  const name = displayName(item) || item.code || '';
+  if(!await uiConfirm(`คิดเหรียญของตอนที่ใส่ไปแล้วใหม่ด้วยไหม?\n"${name}" ${rows.length} รายการ (${rows.reduce((s, u)=>s + u.eps.length, 0)} ตอน): ${fmtCoin(before)} → ${fmtCoin(after)} เหรียญ\nไม่คิดใหม่ = รายการเดิมคงเดิม ค่าใหม่ใช้กับตอนที่ใส่ต่อจากนี้`, 'คิดใหม่')) return;
+  rows.forEach(u=>{ u.coins = per * u.eps.length; });
+  logActivity(`คิดเหรียญใหม่ "${name}" ${fmtCoin(before)} → ${fmtCoin(after)} (ตอนละ ${per})`);
+}
+
 // ราคาเฉลี่ย (บาท/เหรียญ) จากรายการเติมที่ใส่จำนวนเหรียญ
 function coinStats(){
   const st = {};

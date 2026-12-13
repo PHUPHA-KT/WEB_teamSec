@@ -163,9 +163,11 @@ async function saveNewRecurring(){
     const item = recurring.find(r=>r.id===editingRecurringId);
     if(!item){ showToast('เรื่องนี้ถูกลบไปแล้ว'); closeModal('modalRecurring'); return; }
     if(data.person !== item.person && !(await resolveBacklogOnReassign(item, data.person))) return;   // ปิดกล่อง = ไม่บันทึก
+    const oldPer = coinsPerEp(item);
     Object.assign(item, data); // เก็บ status, ตอนค้าง, ฯลฯ ไว้เหมือนเดิม
     setTeam(item, item.team);
     if(item.coinsPerEp === undefined) delete item.coinsPerEp;
+    if(coinsPerEp(item) !== oldPer) await recalcCoinUse(item);   // แก้เหรียญต่อตอน -> ถามว่าคิดตอนที่ใส่ไปแล้วใหม่ไหม
     normalizeDays(item);
   } else {
     recurring.push({ id: uid('r'), ...data, chapter:'', status:'pending', pendingSinceDate:null, pendingEpisodes:[] });
