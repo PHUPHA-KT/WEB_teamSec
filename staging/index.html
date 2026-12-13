@@ -156,6 +156,15 @@
   .coin-pack{ border:1px solid var(--line); background:var(--fill); color:var(--ink); border-radius:8px; padding:4px 8px; font:inherit; font-size:12px; cursor:pointer; display:flex; flex-direction:column; align-items:flex-start; }
   .coin-pack small{ color:var(--ink-soft); font-size:10.5px; }
   .coin-pack:hover{ border-color:var(--team2); }
+  /* รายได้ */
+  .inc-table td, .inc-table th{ font-size:13px; }
+  .inc-table td:nth-child(n+2), .inc-table th:nth-child(n+2){ text-align:right; white-space:nowrap; }
+  .inc-input{ width:110px; text-align:right; padding:5px 8px; }
+  .inc-profit{ color:#1a9c6b; font-weight:700; }
+  .inc-dropped td{ opacity:.6; }
+  .inc-team{ color:var(--team2); font-weight:700; }
+  .inc-month{ padding:8px 10px; border-radius:9px; border:1px solid var(--line); background:var(--fill); color:var(--ink); }
+  .inc-card-on{ border-color:var(--team2); }
   .contrib-team{ align-self:center; font-size:12px; font-weight:700; color:var(--team2); }
   .cal-blue{ background:var(--blue-bg); }
   .cal-green{ background:var(--green-bg); }
@@ -609,6 +618,7 @@
   <button class="tab-btn" data-tab="newstories">เรื่องเปิดใหม่</button>
   <button class="tab-btn" data-tab="expenses">ค่าใช้จ่าย</button>
   <button class="tab-btn" data-tab="schedule">กำหนดการเปิดเรื่อง</button>
+  <button class="tab-btn" data-tab="income">รายได้</button>
   <button class="tab-btn" data-tab="all">ทุกเรื่อง</button>
 </div>
 
@@ -2808,6 +2818,7 @@ let team2Members = [];   // ของเดิมก่อนมี teams (ใ�
 let teams = [];          // ทีมทั้งหมด (ดู ensureTeams)
 let viewTeam = 1;        // ทีมที่ดูอยู่ในเครื่องนี้ (0 = ทุกทีม)
 let coinUsage = [];      // การใช้เหรียญแยกทีม (ดู 38-coins.js)
+let income = [];         // รายได้รายเรื่องรายเดือน (ดู 39-income.js)
 let newStoryHistory = [];   // ประวัติเรื่องเปิดใหม่ (ถาวร)
 let activity = [];       // ประวัติกิจกรรม (แชร์ทั้งทีม): [{id, who, text, at}]
 let activeTab = 'recurring';
@@ -2951,6 +2962,7 @@ async function loadAll(){
   team2Members    = (app && Array.isArray(app.team2_members))     ? app.team2_members : [];
   teams           = (app && Array.isArray(app.teams))             ? app.teams : [];
   coinUsage       = (app && Array.isArray(app.coin_usage))        ? app.coin_usage : [];
+  income          = (app && Array.isArray(app.income))            ? app.income : [];
 
   let needSave = false;
   if(!recurring){ recurring = SEED_RECURRING; needSave = true; }
@@ -3108,7 +3120,7 @@ function mergeById(baseArr, oursArr, theirsArr){
 // เซฟแบบรวมข้อมูลก่อน กันงานของคนอื่นที่แก้พร้อมกันหาย
 // ===== ระบบเก็บข้อมูลรวมก้อนเดียว (ลดจำนวนคำสั่ง storage เพื่อกัน rate limit) =====
 // เก็บทุก collection ไว้ใน key เดียว 'appdata' — ทุกการเซฟ = อ่าน 1 + เขียน 1
-const DATA_KEYS = ['recurring_stories','new_stories','expenses','schedule_entries','trash','day_links','day_links_archive','activity','new_story_history','team2_members','teams','coin_usage'];
+const DATA_KEYS = ['recurring_stories','new_stories','expenses','schedule_entries','trash','day_links','day_links_archive','activity','new_story_history','team2_members','teams','coin_usage','income'];
 function getColl(k){
   switch(k){
     case 'recurring_stories': return recurring;
@@ -3123,6 +3135,7 @@ function getColl(k){
     case 'team2_members': return team2Members;
     case 'teams': return teams;
     case 'coin_usage': return coinUsage;
+    case 'income': return income;
   }
 }
 // แทนรายการด้วยค่าใหม่ แต่รายการที่มีอยู่แล้ว (id/trashId เดียวกัน) ใช้ object เดิมแล้วอัปเดตค่าในตัว
@@ -3155,6 +3168,7 @@ function setColl(k, v){
     case 'team2_members': team2Members = v; break;
     case 'teams': teams = v; break;
     case 'coin_usage': coinUsage = v; break;
+    case 'income': income = v; break;
   }
 }
 // อ่านข้อมูลรวมทั้งก้อน (1 คำสั่ง) — ถ้ายังไม่มี 'appdata' ให้ย้ายจาก key เก่า (migration)
@@ -3236,6 +3250,7 @@ function renderTab(){
   else if(activeTab==='newstories') renderNewStories();
   else if(activeTab==='expenses') renderExpenses();
   else if(activeTab==='all') renderAllStories();
+  else if(activeTab==='income') renderIncome();
   else renderSchedule();
 }
 async function persistDataNow(toast){
@@ -3440,12 +3455,13 @@ function snapshotAll(){
   lastSeen['team2_members'] = JSON.stringify(team2Members);
   lastSeen['teams'] = JSON.stringify(teams);
   lastSeen['coin_usage'] = JSON.stringify(coinUsage);
+  lastSeen['income'] = JSON.stringify(income);
 }
 
 // true ถ้ากำลังมีอะไรที่ไม่ควรถูกรบกวนด้วยการวาดใหม่ (พิมพ์ค้นหาอยู่ / เปิดหน้าต่างแก้ไขอยู่)
 function isBusyEditing(){
   const ae = document.activeElement;
-  if(ae && (ae.id==='searchBox' || ae.id==='searchBox2')) return true;
+  if(ae && (ae.id==='searchBox' || ae.id==='searchBox2' || ae.classList.contains('inc-input'))) return true;
   // เปิดหน้าต่างแก้ไขที่มีฟอร์มค้างอยู่ (เว้น modalHelp/modalBackup ที่ไม่กระทบข้อมูล)
   // (modalTrash/History/DayArchive เป็นหน้าดูอย่างเดียว วาดใหม่ได้เลย — pollOnce วาดให้)
   const editingModals = ['modalRecurring','modalNew','modalExpense','modalSchedule','modalEpisodes','modalConfirm','modalPrompt','modalTeams','modalSplit','modalCoinUse'];
@@ -3618,7 +3634,8 @@ function exportData(auto){
       new_story_history: newStoryHistory,
       team2_members: team2Members,
       teams: teams,
-      coin_usage: coinUsage
+      coin_usage: coinUsage,
+      income: income
     }
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
@@ -3681,6 +3698,7 @@ async function importData(event){
   if(Array.isArray(d.team2_members)) team2Members = d.team2_members;
   if(Array.isArray(d.teams)) teams = d.teams;
   if(Array.isArray(d.coin_usage)) coinUsage = d.coin_usage;
+  if(Array.isArray(d.income)) income = d.income;
 
   // กู้คืน = เขียนทับทั้งหมดแบบตรงไปตรงมา (ข้าม merge เพราะผู้ใช้ตั้งใจแทนที่ทั้งชุด)
   // ถังขยะ/ประวัติเดิมคงไว้ (ไฟล์สำรองไม่รวมพวกนี้) แล้วเขียน appdata ก้อนเดียว
@@ -3698,6 +3716,7 @@ async function importData(event){
       team2_members: team2Members || [],
       teams: teams || [],
       coin_usage: coinUsage || [],
+      income: income || [],
     };
     const s = JSON.stringify(full);
     await window.storage.set('appdata', s, true);
@@ -5393,6 +5412,7 @@ function render(){
   else if(activeTab==='newstories') renderNewStories();
   else if(activeTab==='expenses') renderExpenses();
   else if(activeTab==='all') renderAllStories();
+  else if(activeTab==='income') renderIncome();
   else renderSchedule();
 }
 
@@ -5830,6 +5850,125 @@ function pickCoinPack(coins, baht){
   document.getElementById('xCoins').value = coins;
   if(baht) document.getElementById('xAmount').value = baht;
   else document.getElementById('xAmount').focus();
+}
+// ===== รายได้รายเรื่อง (แยกทีม) =====
+// income = [{ id, month:'YYYY-MM', storyId, code, team, amount, at, by }] — 1 รายการต่อเรื่องต่อเดือน
+// team เก็บตอนกรอก (เรื่องย้ายทีมทีหลัง รายได้เดือนเก่ายังเป็นของทีมเดิม)
+// กำไร = รายได้ − ค่าเหรียญของเรื่องในเดือนนั้น (coin_usage × ราคาเฉลี่ยต่อเหรียญ)
+let incomeMonth = todayDateStr().slice(0, 7);
+let incomeShowAll = false;   // รวมเรื่องดรอป/จบที่ยังไม่มียอดเดือนนี้
+
+function shiftMonth(key, d){
+  const [y, m] = key.split('-').map(Number);
+  const t = new Date(y, m - 1 + d, 1);
+  return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0');
+}
+function incomeEntry(storyId, month){ return income.find(x=>x.storyId === storyId && x.month === month) || null; }
+// ค่าเหรียญเป็นบาท แยกตามเรื่อง (และทีม) ของเดือน
+function coinCostByStory(month){
+  const st = coinStats(), out = {};
+  coinUsage.forEach(u=>{
+    if((u.date || '').slice(0, 7) !== month || !u.storyId) return;
+    const o = out[u.storyId] = out[u.storyId] || { baht: 0, coins: 0, team: u.team };
+    o.coins += Number(u.coins || 0);
+    o.baht += Number(u.coins || 0) * (st[u.platform] ? st[u.platform].rate : 0);
+  });
+  return out;
+}
+// ค่าเหรียญรวมของทีมในเดือน (รวมรายการที่ใส่เอง ไม่ผูกเรื่อง)
+function coinCostByTeam(month){
+  const st = coinStats(), out = {};
+  coinUsage.forEach(u=>{
+    if((u.date || '').slice(0, 7) !== month) return;
+    out[u.team] = (out[u.team] || 0) + Number(u.coins || 0) * (st[u.platform] ? st[u.platform].rate : 0);
+  });
+  return out;
+}
+function money(n){ const v = Math.round(n || 0); return (v < 0 ? '−฿' : '฿') + fmtBaht(Math.abs(v)); }
+
+function renderIncome(){
+  const container = document.getElementById('mainContent');
+  const month = incomeMonth;
+  const cost = coinCostByStory(month);
+  const inMonth = income.filter(x=>x.month === month);
+  // แถว: เรื่องของทีมที่ดู (ยังไม่ดรอป) + เรื่องที่มีรายได้/ค่าเหรียญเดือนนี้ของทีมที่ดู
+  const teamOk = t => !viewTeam || t === viewTeam;
+  const ids = new Set();
+  recurring.forEach(r=>{
+    const has = inMonth.some(x=>x.storyId === r.id && teamOk(x.team)) || (cost[r.id] && teamOk(cost[r.id].team));
+    if(has || (inView(r) && (incomeShowAll || !isEffectivelyDropped(r)))) ids.add(r.id);
+  });
+  const rows = recurring.filter(r=>ids.has(r.id))
+    .sort((a, b)=>String(a.code || '').localeCompare(String(b.code || ''), 'th', { numeric: true }) || displayName(a).localeCompare(displayName(b), 'th'));
+  // เรื่องที่ถูกลบออกจากงานประจำแล้ว แต่มีรายได้เดือนนี้
+  const orphans = inMonth.filter(x=>teamOk(x.team) && !recurring.some(r=>r.id === x.storyId));
+
+  // การ์ดสรุปทุกทีม
+  const teamCost = coinCostByTeam(month);
+  const cards = teams.map(t=>{
+    const inc = inMonth.filter(x=>x.team === t.id).reduce((s, x)=>s + Number(x.amount || 0), 0);
+    const c = teamCost[t.id] || 0;
+    return `<div class="exp-card${viewTeam === t.id ? ' inc-card-on' : ''}"><div class="exp-card-label">${esc(t.name)} · ${esc(monthThaiLabel(month))}</div>
+      <div class="exp-card-val">${money(inc - c)}</div>
+      <div class="coin-sub">รายได้ ${money(inc)} − ค่าเหรียญ ${money(c)}</div></div>`;
+  }).join('');
+
+  let sumInc = 0, sumCost = 0;
+  const rowHtml = r=>{
+    const e = incomeEntry(r.id, month);
+    const amt = e ? Number(e.amount || 0) : 0;
+    const c = cost[r.id] ? cost[r.id].baht : 0;
+    sumInc += amt; sumCost += c;
+    const t = e ? e.team : teamOf(r);
+    return `<tr${isEffectivelyDropped(r) ? ' class="inc-dropped"' : ''}>
+      <td>${sourceBadgeHtml(r)}<b>${esc(r.code || '')}</b> ${esc(displayName(r))}${!viewTeam && multiTeam() ? ` <small class="inc-team">${esc(teamName(t))}</small>` : ''}</td>
+      <td><input type="number" class="inc-input" data-id="${r.id}" value="${e ? esc(e.amount) : ''}" placeholder="0" onchange="setIncome('${r.id}', this.value)"></td>
+      <td class="inc-cost" title="${cost[r.id] ? fmtCoin(cost[r.id].coins) + ' เหรียญ' : ''}">${c ? money(c) : '-'}</td>
+      <td class="${amt - c < 0 ? 'coin-warn' : 'inc-profit'}">${amt || c ? money(amt - c) : '-'}</td>
+    </tr>`;
+  };
+  const body = rows.map(rowHtml).join('') + orphans.map(x=>{
+    sumInc += Number(x.amount || 0);
+    return `<tr class="inc-dropped"><td><b>${esc(x.code || '')}</b> <small>(ลบจากงานประจำแล้ว)</small></td><td>${money(x.amount)}</td><td>-</td><td>${money(x.amount)}</td></tr>`;
+  }).join('');
+
+  container.innerHTML = `<div class="exp-dash">${cards}</div>
+    <div class="toolbar">
+      <button class="btn btn-ghost" onclick="incomeMonth=shiftMonth(incomeMonth,-1);renderIncome()">◀</button>
+      <input type="month" value="${month}" onchange="if(this.value){incomeMonth=this.value;renderIncome()}" class="inc-month">
+      <button class="btn btn-ghost" onclick="incomeMonth=shiftMonth(incomeMonth,1);renderIncome()">▶</button>
+      <div class="filter-chip ${incomeShowAll ? 'active' : ''}" onclick="incomeShowAll=!incomeShowAll;renderIncome()">${incomeShowAll ? '✓ ' : ''}รวมเรื่องดรอป/จบ</div>
+    </div>
+    <div class="coin-note">กรอกรายได้ของแต่ละเรื่องในเดือนนี้ (บาท) — บันทึกเองเมื่อกดออกจากช่อง · ค่าเหรียญคิดจากตอนที่ใส่ตอนค้างในเดือนนี้ × ราคาเฉลี่ยต่อเหรียญ · ${viewTeam ? 'แสดงเฉพาะ' + esc(teamName(viewTeam)) + ' (สลับทีมที่แถบบนสุด)' : 'แสดงทุกทีม'}</div>
+    <div class="table-wrap"><table class="data-table inc-table">
+      <thead><tr><th>เรื่อง</th><th>รายได้</th><th>ค่าเหรียญ</th><th>กำไร</th></tr></thead>
+      <tbody>${body || '<tr><td colspan="4" class="empty-state">ไม่มีเรื่อง</td></tr>'}</tbody>
+      <tfoot><tr><th>รวม ${rows.length + orphans.length} เรื่อง</th><th>${money(sumInc)}</th><th>${money(sumCost)}</th><th class="${sumInc - sumCost < 0 ? 'coin-warn' : 'inc-profit'}">${money(sumInc - sumCost)}</th></tr></tfoot>
+    </table></div>`;
+}
+async function setIncome(storyId, raw){
+  const r = recurring.find(x=>x.id === storyId);
+  if(!r) return;
+  const v = String(raw).trim() === '' ? null : parseFloat(raw);
+  if(v !== null && isNaN(v)){ showToast('ใส่ตัวเลข'); return; }
+  const e = incomeEntry(storyId, incomeMonth);
+  const before = e ? Number(e.amount || 0) : null;
+  if(v === null || v === 0){
+    if(!e) return;
+    income = income.filter(x=>x !== e);
+  } else if(e){
+    if(before === v) return;
+    e.amount = v; e.at = new Date().toISOString(); e.by = myPerson || currentUserName() || '';
+  } else {
+    income.push({ id: uid('in'), month: incomeMonth, storyId, code: r.code || '', team: teamOf(r), amount: v, at: new Date().toISOString(), by: myPerson || currentUserName() || '' });
+  }
+  logActivity(`รายได้ ${monthThaiLabel(incomeMonth)} "${r.code || displayName(r)}" ${before === null ? '' : money(before) + ' → '}${v ? money(v) : 'ลบ'}`);
+  renderIncome();
+  // ไปช่องถัดไปต่อได้เลย (วาดใหม่แล้ว focus หาย)
+  const inputs = [...document.querySelectorAll('.inc-input')];
+  const i = inputs.findIndex(x=>x.dataset.id === storyId);
+  if(i >= 0 && inputs[i + 1]) inputs[i + 1].focus();
+  await persistData(false);
 }
 // ===== เว็บทดลอง: ทุก key เก็บแยกเป็น stg_<key> — แตะข้อมูลเว็บหลักไม่ได้ =====
 const STAGING_KEY_PREFIX = 'stg_';

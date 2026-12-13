@@ -15,7 +15,8 @@ function exportData(auto){
       new_story_history: newStoryHistory,
       team2_members: team2Members,
       teams: teams,
-      coin_usage: coinUsage
+      coin_usage: coinUsage,
+      income: income
     }
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
@@ -78,6 +79,7 @@ async function importData(event){
   if(Array.isArray(d.team2_members)) team2Members = d.team2_members;
   if(Array.isArray(d.teams)) teams = d.teams;
   if(Array.isArray(d.coin_usage)) coinUsage = d.coin_usage;
+  if(Array.isArray(d.income)) income = d.income;
 
   // กู้คืน = เขียนทับทั้งหมดแบบตรงไปตรงมา (ข้าม merge เพราะผู้ใช้ตั้งใจแทนที่ทั้งชุด)
   // ถังขยะ/ประวัติเดิมคงไว้ (ไฟล์สำรองไม่รวมพวกนี้) แล้วเขียน appdata ก้อนเดียว
@@ -95,6 +97,7 @@ async function importData(event){
       team2_members: team2Members || [],
       teams: teams || [],
       coin_usage: coinUsage || [],
+      income: income || [],
     };
     const s = JSON.stringify(full);
     await window.storage.set('appdata', s, true);

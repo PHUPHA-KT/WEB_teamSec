@@ -147,6 +147,15 @@
   .coin-pack{ border:1px solid var(--line); background:var(--fill); color:var(--ink); border-radius:8px; padding:4px 8px; font:inherit; font-size:12px; cursor:pointer; display:flex; flex-direction:column; align-items:flex-start; }
   .coin-pack small{ color:var(--ink-soft); font-size:10.5px; }
   .coin-pack:hover{ border-color:var(--team2); }
+  /* รายได้ */
+  .inc-table td, .inc-table th{ font-size:13px; }
+  .inc-table td:nth-child(n+2), .inc-table th:nth-child(n+2){ text-align:right; white-space:nowrap; }
+  .inc-input{ width:110px; text-align:right; padding:5px 8px; }
+  .inc-profit{ color:#1a9c6b; font-weight:700; }
+  .inc-dropped td{ opacity:.6; }
+  .inc-team{ color:var(--team2); font-weight:700; }
+  .inc-month{ padding:8px 10px; border-radius:9px; border:1px solid var(--line); background:var(--fill); color:var(--ink); }
+  .inc-card-on{ border-color:var(--team2); }
   .contrib-team{ align-self:center; font-size:12px; font-weight:700; color:var(--team2); }
   .cal-blue{ background:var(--blue-bg); }
   .cal-green{ background:var(--green-bg); }
