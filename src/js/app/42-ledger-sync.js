@@ -11,6 +11,7 @@ let lgSyncStatus = '';
 let lgSyncAt = 0;
 let lgLastSent = '';     // สถานะที่เพิ่งเขียนลงชีต + rev ของชีตตอนนั้น (กันเขียนซ้ำวนเมื่อชีตเก็บบางค่าไม่ได้)
 let lgLastRev = '';
+let lgSyncHeld = 0;      // >0 = หยุด sync อยู่ เพราะชีตหายไปเท่านี้รายการในครั้งเดียว
 
 function lgNum(v){ return Math.round((Number(v) || 0) * 100) / 100; }
 function lgHash(s){
@@ -27,6 +28,12 @@ function lgDelta(from, to){
   const out = {};
   new Set(Object.keys(from).concat(Object.keys(to))).forEach(k=>{ if(!lgSame(from[k], to[k])) out[k] = to[k] === undefined ? null : to[k]; });
   return out;
+}
+// ชีตหายไปเกินครึ่งในครั้งเดียว (ลบทั้งตาราง / รัน setup ซ้ำ) -> จำนวนที่หาย · ปกติ = 0
+function lgMassGone(base, sheet){
+  const data = k => ['b', 'x', 'p', 'm', 'f'].indexOf(k.split(LGS)[0]) >= 0;
+  const had = Object.keys(base).filter(data), gone = had.filter(k=>!(k in sheet)).length;
+  return gone >= 10 && gone * 2 > had.length ? gone : 0;
 }
 function lgSyncCfg(){ return ledger.find(x=>x.id === 'lg_sync') || null; }
 function lgFixedSorted(){ return lgKind('fixed').sort((a, b)=>a.id < b.id ? -1 : a.id > b.id ? 1 : 0); }
@@ -167,11 +174,23 @@ async function lgSyncNow(manual){
     await flushSaveNow();
     await pollOnce();
     const cur = lgRoundOf(todayDateStr());
-    let applied = 0, wrote = false;
+    let applied = 0, wrote = false, held = 0;
     for(let attempt = 0; attempt < 3; attempt++){
       const got = await lgSheetCall(sc.url);
       let base = {};
       try{ base = sc.base ? JSON.parse(sc.base) : {}; }catch(e){}
+      const gone = lgMassGone(base, got.state || {});
+      if(gone){
+        // ไม่ลบตามชีตเอง — ให้คนเลือกก่อน
+        let pick = '';
+        if(manual){
+          if(await uiConfirm(`ข้อมูลในชีตหายไป ${gone} รายการในครั้งเดียว (เกินครึ่ง) — อาจมีคนลบผิด หรือรัน setup ซ้ำ\n\nตกลง = เขียนข้อมูลจากเว็บกลับลงชีต (แนะนำ)\nยกเลิก = ไปเลือกว่าจะลบในเว็บตามชีตไหม`, 'ชีตหายไปเยอะผิดปกติ')) pick = 'restore';
+          else if(await uiConfirm(`ลบ ${gone} รายการนี้ออกจากเว็บตามชีต?\nลบแล้วย้อนไม่ได้`, 'ลบในเว็บตามชีต')) pick = 'accept';
+        }
+        if(!pick){ held = gone; break; }
+        if(pick === 'restore'){ base = got.state || {}; lgLastSent = ''; }   // มองว่าชีตไม่ได้แก้อะไร -> เว็บเขียนทับกลับ
+        else logActivity(`บัญชีทีม: ยืนยันลบ ${gone} รายการตาม Google Sheet`);
+      }
       applied += lgMergeFromSheet(base, got.state || {});
       const web = lgToState(), webJson = JSON.stringify(web);
       const differs = Object.keys(lgDelta(got.state || {}, web)).length > 0 || got.cur !== cur;
@@ -192,6 +211,13 @@ async function lgSyncNow(manual){
       break;
     }
     lgSyncAt = Date.now();
+    lgSyncHeld = held;
+    if(held){
+      lgSyncStatus = `⏸ หยุด sync — ข้อมูลในชีตหายไป ${held} รายการในครั้งเดียว · เว็บยังไม่ลบตาม · กด "Sync ตอนนี้" เพื่อเลือกว่าจะกู้ชีตหรือลบตาม`;
+      lgSyncPaint();
+      if(activeTab === 'ledger') showToast('หยุด sync กับ Google Sheet — ชีตหายไปเยอะผิดปกติ');
+      return;
+    }
     lgSyncStatus = '✓ sync ล่าสุด ' + new Date().toLocaleTimeString('th-TH') + (applied ? ` · รับจากชีต ${applied}` : '') + (wrote ? ' · เขียนลงชีตแล้ว' : '');
     if(applied && activeTab === 'ledger' && !isBusyEditing()) renderLedger();
     else lgSyncPaint();
@@ -208,6 +234,7 @@ function lgSyncPaint(){ const el = document.getElementById('lgSyncStatus'); if(e
 function lgSyncTick(){
   const sc = lgSyncCfg();
   if(!sc || !sc.url || lgSyncBusy || document.hidden || saveWaiter || saveTimer || saveInFlight) return;
+  if(lgSyncHeld && Date.now() - lgSyncAt < 30000) return;    // หยุดอยู่ -> ถามชีตแค่ทุก 30 วิ
   const json = JSON.stringify(lgToState());
   const dirty = json !== sc.base && json !== lgLastSent;
   if(dirty) setTimeout(()=>{ const s = lgSyncCfg(); if(s && JSON.stringify(lgToState()) !== s.base) lgSyncNow(); }, Math.random() * 3000);
@@ -222,7 +249,7 @@ async function lgSetSyncUrl(raw){
   if(!sc){ sc = { id: 'lg_sync', kind: 'sync' }; ledger.push(sc); }
   if(sc.url === url) return;
   sc.url = url; sc.base = ''; sc.sheetUrl = '';
-  lgLastSent = ''; lgLastRev = '';
+  lgLastSent = ''; lgLastRev = ''; lgSyncHeld = 0;
   logActivity(url ? 'บัญชีทีม: เชื่อม Google Sheet' : 'บัญชีทีม: เลิกเชื่อม Google Sheet');
   await persistData(false);
   renderLedger();

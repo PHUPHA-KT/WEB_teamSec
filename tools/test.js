@@ -45,7 +45,7 @@ function load(file){
   const html = fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r\n/g, '\n');
   const fns = ['mergeById','mergeField','isPlainObj','mergeItemFields','itemDays','isMultiDay','normalizeDays',
     'epKey','sortEpisodes','parseEpisodeInput','weekEpCount','weekEpTotal','codeSerial','sourceInfo','pruneTrash','resetNonPendingToPending','dayStatus','setDayStatus',
-    'isDateType','monthDates','parseMonthDates','ymdOf','effDateOnly','effectiveNow','currentOccurrence','nextOccurrence','isDateToday','dateOccPassed','computeSplit','splitOrderFrom','isPaused','addDaysYmd','teamOf','setTeam','teamById','splitConf','shiftMonth','lgKind','lgSorted','lgCfg','lgRoundOf','lgCompute','lgPrev','lgBal','lgImportPlan','lgName','lgFindStory','lgNum','lgHash','lgSame','lgDelta','lgFixedSorted','lgToState','lgApplyDelta','lgMergeFromSheet'];
+    'isDateType','monthDates','parseMonthDates','ymdOf','effDateOnly','effectiveNow','currentOccurrence','nextOccurrence','isDateToday','dateOccPassed','computeSplit','splitOrderFrom','isPaused','addDaysYmd','teamOf','setTeam','teamById','splitConf','shiftMonth','lgKind','lgSorted','lgCfg','lgRoundOf','lgCompute','lgPrev','lgBal','lgImportPlan','lgName','lgFindStory','lgNum','lgHash','lgSame','lgDelta','lgFixedSorted','lgToState','lgApplyDelta','lgMergeFromSheet','lgMassGone'];
   const code = [constLine(html,'DAY_ORDER'), constLine(html,'WEEKDAY_ONLY'), constLine(html,'TRASH_MAX'), constLine(html,'TRASH_KEEP_DAYS'), constLine(html,'MONTH_DAY'), constLine(html,'DAY_ROLLOVER_HOUR'), constLine(html,'SPLIT_LAST'), constLine(html,'SPLIT_ROTATE'), constLine(html,'LG_BASE'), constLine(html,'LGS')]
     .concat(fns.map(n => extract(html, n) || '')).join('\n');
   const SOURCE = /const SOURCE_ABBR = \{[\s\S]*?\n\};/.exec(html);
@@ -204,6 +204,9 @@ function suite(file, staging){
       const before = ctx.ledger.length;
       F.lgMergeFromSheet(base, sheet);      // เครื่องอื่นรับการแก้เดียวกันซ้ำ -> ไม่งอกรายการซ้ำ
       eq(ctx.ledger.length, before, 'sync: รับซ้ำไม่เพิ่มรายการ');
+      const big = {}; for(let i = 0; i < 30; i++) big['b\t2026-12\tRR\tเรื่อง ' + i] = i;
+      const few = Object.assign({}, big); for(let i = 0; i < 9; i++) delete few['b\t2026-12\tRR\tเรื่อง ' + i];
+      eq([F.lgMassGone(big, { sites: 'RR' }), F.lgMassGone(big, few), F.lgMassGone(big, big), F.lgMassGone({}, {})], [30, 0, 0, 0], 'sync: ชีตหายเกินครึ่ง = หยุดถามก่อน · ลบไม่กี่แถว = ปกติ');
     }
     ctx.ledger = [];
   }
