@@ -4762,11 +4762,7 @@ async function toggleContrib(id, person){
   const item = newStories.find(n=>n.id===id);
   if(!item) return;
   item.contrib = item.contrib || {};
-  // B2: ติ๊กแทนคนอื่น -> ถามก่อน (กันกดผิดช่อง)
-  if(myPerson && person !== myPerson
-     && !await uiConfirm(`${item.contrib[person] ? 'เอาติ๊กของ' : 'ติ๊กแทน'} ${person} ใน "${item.code}"?`, item.contrib[person] ? 'เอาออก' : 'ติ๊กแทน')){
-    renderNewStories(); return;
-  }
+  // ติ๊กแทนคนอื่นได้เลย ไม่ถามก่อน (ประวัติกิจกรรมยังบอกว่า "แทน") — กดผิดใช้ปุ่มย้อนกลับได้
   const undoSnap = snapItem('new_stories', id);
   item.contrib[person] = !item.contrib[person];
   item.contribAt = item.contribAt || {};
