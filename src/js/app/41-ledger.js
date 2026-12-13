@@ -9,6 +9,7 @@
 //   exp    { date, type, detail, amount, payer }     ค่าใช้จ่ายที่หารทุกคน · payer = สมาชิกที่ออกเงินก่อน (ได้คืนเต็มจำนวน)
 //   fixed  { name, amount, from, to, payer }         จ่ายทุกเดือน from..to ('YYYY-MM', to ว่าง = ยังจ่ายอยู่)
 //   pay    { date, member, amount, note }            เงินที่โอนถึงมือสมาชิกจริง
+//   sync   { url, base, sheetUrl }                   เชื่อม Google Sheet (ดู 42-ledger-sync.js)
 const LG_BASE = '0000-00';
 const LG_TYPES = ['ค่าโฆษณา Facebook', 'ค่าโฆษณา TikTok', 'ค่าทำคลิป/ตัดต่อ TikTok', 'ค่าตอน', 'ค่าใช้จ่ายอื่น'];
 let lgMonth = '';            // รอบที่ดูอยู่
@@ -18,7 +19,7 @@ let lgOnlyMissing = false;
 let lgOutAll = false;        // เงินออก: ดูทุกรอบ
 
 function lgKind(k){ return ledger.filter(x=>x.kind === k); }
-function lgSorted(k){ return lgKind(k).sort((a, b)=>(a.order || 0) - (b.order || 0)); }
+function lgSorted(k){ return lgKind(k).sort((a, b)=>((a.order || 0) - (b.order || 0)) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)); }
 function lgCfg(){ return ledger.find(x=>x.kind === 'cfg') || {}; }
 // วันที่ 'YYYY-MM-DD' -> รอบที่นับ (หลังวันที่ 25 = รอบเดือนถัดไป)
 function lgRoundOf(date){
@@ -349,6 +350,7 @@ function lgSettingsHtml(C){
       <button class="btn btn-ghost" onclick="lgAddRow('fixed')">＋ เพิ่ม Fixed</button>
       <h3 class="lg-h">รอบแรกของระบบ</h3>
       <div class="lg-form">${inp('lg_cfg', 'start', cfg.start, 'month')}<span class="coin-note">รอบก่อนหน้านี้ไม่ถูกคิด · ยอดสะสมก่อนเริ่มระบบกรอกที่ "กรอกยอดเว็บ → ฐานเริ่มต้น"</span></div>
+      ${lgSyncHtml()}
     </div></div>
     <div class="coin-note">แก้แล้วบันทึกเองเมื่อออกจากช่อง · ลบสมาชิก/เว็บที่มีรายการผูกอยู่ไม่ได้</div>`;
 }

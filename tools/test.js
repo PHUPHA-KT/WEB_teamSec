@@ -45,8 +45,8 @@ function load(file){
   const html = fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r\n/g, '\n');
   const fns = ['mergeById','mergeField','isPlainObj','mergeItemFields','itemDays','isMultiDay','normalizeDays',
     'epKey','sortEpisodes','parseEpisodeInput','weekEpCount','weekEpTotal','codeSerial','sourceInfo','pruneTrash','resetNonPendingToPending','dayStatus','setDayStatus',
-    'isDateType','monthDates','parseMonthDates','ymdOf','effDateOnly','effectiveNow','currentOccurrence','nextOccurrence','isDateToday','dateOccPassed','computeSplit','splitOrderFrom','isPaused','addDaysYmd','teamOf','setTeam','teamById','splitConf','shiftMonth','lgKind','lgSorted','lgCfg','lgRoundOf','lgCompute','lgPrev','lgBal','lgImportPlan'];
-  const code = [constLine(html,'DAY_ORDER'), constLine(html,'WEEKDAY_ONLY'), constLine(html,'TRASH_MAX'), constLine(html,'TRASH_KEEP_DAYS'), constLine(html,'MONTH_DAY'), constLine(html,'DAY_ROLLOVER_HOUR'), constLine(html,'SPLIT_LAST'), constLine(html,'SPLIT_ROTATE'), constLine(html,'LG_BASE')]
+    'isDateType','monthDates','parseMonthDates','ymdOf','effDateOnly','effectiveNow','currentOccurrence','nextOccurrence','isDateToday','dateOccPassed','computeSplit','splitOrderFrom','isPaused','addDaysYmd','teamOf','setTeam','teamById','splitConf','shiftMonth','lgKind','lgSorted','lgCfg','lgRoundOf','lgCompute','lgPrev','lgBal','lgImportPlan','lgName','lgFindStory','lgNum','lgHash','lgSame','lgDelta','lgFixedSorted','lgToState','lgApplyDelta','lgMergeFromSheet'];
+  const code = [constLine(html,'DAY_ORDER'), constLine(html,'WEEKDAY_ONLY'), constLine(html,'TRASH_MAX'), constLine(html,'TRASH_KEEP_DAYS'), constLine(html,'MONTH_DAY'), constLine(html,'DAY_ROLLOVER_HOUR'), constLine(html,'SPLIT_LAST'), constLine(html,'SPLIT_ROTATE'), constLine(html,'LG_BASE'), constLine(html,'LGS')]
     .concat(fns.map(n => extract(html, n) || '')).join('\n');
   const SOURCE = /const SOURCE_ABBR = \{[\s\S]*?\n\};/.exec(html);
   const ctx = { trash: [], ledger: [], esc: s => s, URL };
@@ -180,6 +180,31 @@ function suite(file, staging){
     ok(near(F.lgPrev('RR','st','2026-12'), 1000) && F.lgBal('RR','st','2026-11') === null, 'ledger: ยอดรอบก่อนข้ามรอบที่ไม่ได้กรอก');
     const plan = F.lgImportPlan([['x'], ['เรื่อง','RR','ducktoon','ได้รอบนี้ RR'], ['(ยอดรวมเว็บ DT)','',900,''], ['เรื่อง A','3,500.50','',5], ['เรื่อง B','','','']], C.sites);
     eq(plan, [{ site:'DT', name:'', amount:900 }, { site:'RR', name:'เรื่อง A', amount:3500.5 }], 'ledger: อ่านไฟล์นำเข้ายอด');
+    // sync กับ Google Sheet: รวม 3 ทางจากสถานะแบน
+    if(F.lgMergeFromSheet){
+      const T = '\t', st = () => JSON.parse(JSON.stringify(F.lgToState()));
+      const base = st();
+      eq([base['b\t2026-12\tRR\tเรื่อง A'], base['b\t0000-00\tDT\t'], base['x\t2026-12-10\tค่าตอน\t\t100\tก\t0'], base['p\t2026-12-12\tข\t40\t\t0'], base['r\tRR'], base.sites],
+        [3000, 500, 1, 1, '0.5', 'RR\tDT'], 'sync: สถานะแบนจาก ledger');
+      const sheet = Object.assign({}, base);
+      sheet['b\t2026-12\tRR\tเรื่อง A'] = 3500;                       // ชีตแก้ยอด
+      sheet['b\t2026-12\tRR\tเรื่องใหม่'] = 70; sheet['s\tเรื่องใหม่'] = 1;   // ชีตเพิ่มเรื่อง
+      delete sheet['x\t2026-12-10\tค่าตอน\t\t100\tก\t0'];              // ชีตลบค่าใช้จ่าย
+      sheet['x\t2026-12-11\tค่าโฆษณา TikTok\tบูสต์\t250\tข\t0'] = 1;    // ชีตเพิ่มค่าใช้จ่าย (ข ออกก่อน)
+      sheet['m\t1\tname'] = 'ขอ';                                     // ชีตเปลี่ยนชื่อสมาชิก
+      sheet['m\t0\topening'] = -999;                                  // ชนกับเว็บ -> เว็บชนะ
+      ctx.ledger.find(x=>x.id==='m1').opening = -50;                     // เว็บแก้ช่องเดียวกัน
+      ctx.ledger.push({ id:'x9', kind:'exp', date:'2026-12-05', type:'ค่าใช้จ่ายอื่น', amount:10, payer:'' });   // เว็บเพิ่ม
+      const n = F.lgMergeFromSheet(base, sheet), after = st();
+      ok(n === 6, 'sync: จำนวนที่รับจากชีต (ได้ ' + n + ')');
+      eq([after['b\t2026-12\tRR\tเรื่อง A'], after['b\t2026-12\tRR\tเรื่องใหม่'], after['x\t2026-12-10\tค่าตอน\t\t100\tก\t0'], after['x\t2026-12-11\tค่าโฆษณา TikTok\tบูสต์\t250\tขอ\t0'], after['m\t0\topening'], after['x\t2026-12-05\tค่าใช้จ่ายอื่น\t\t10\t\t0'], after['p\t2026-12-12\tขอ\t40\t\t0']],
+        [3500, 70, undefined, 1, -50, 1, 1], 'sync: รับการแก้จากชีต · เว็บชนะช่องที่ชน · ของเว็บยังอยู่');
+      ok(ctx.ledger.find(x=>x.kind==='exp' && x.type==='ค่าโฆษณา TikTok').payer === 'm2', 'sync: ชื่อคนออกก่อน -> id สมาชิก');
+      eq(F.lgMergeFromSheet(after, after), 0, 'sync: ไม่มีอะไรเปลี่ยน = ไม่แตะ');
+      const before = ctx.ledger.length;
+      F.lgMergeFromSheet(base, sheet);      // เครื่องอื่นรับการแก้เดียวกันซ้ำ -> ไม่งอกรายการซ้ำ
+      eq(ctx.ledger.length, before, 'sync: รับซ้ำไม่เพิ่มรายการ');
+    }
     ctx.ledger = [];
   }
 
