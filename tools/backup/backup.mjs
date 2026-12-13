@@ -75,6 +75,7 @@ const importable = JSON.stringify({
     new_story_history: app.new_story_history || [],
     team2_members: app.team2_members || [],
     ...(Array.isArray(app.teams) ? { teams: app.teams } : {}),
+    ...(Array.isArray(app.coin_usage) ? { coin_usage: app.coin_usage } : {}),
   },
 }, null, 1);
 
