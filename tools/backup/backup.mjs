@@ -73,6 +73,7 @@ const importable = JSON.stringify({
     day_links: app.day_links || [],
     day_links_archive: app.day_links_archive || [],
     new_story_history: app.new_story_history || [],
+    team2_members: app.team2_members || [],
   },
 }, null, 1);
 
