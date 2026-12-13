@@ -8,7 +8,7 @@ let endCheckOpen = false;
 function endCheckDue(item){
   if(isEffectivelyDropped(item) || !itemDays(item).includes(ENDED_DAY)) return false;
   if(String(item.code || '').trim().startsWith('0-')) return false;   // รหัส 0- = จบถาวร ไม่ต้องตรวจ
-  if(typeof isTeam2 === 'function' && isTeam2(item)) return false;    // ทีม2 แยกจากทีมหลัก
+  if(!inView(item)) return false;    // เฉพาะทีมที่ดูอยู่
   if(!item.seasonCheckedAt) return true;
   const d = new Date(item.seasonCheckedAt);
   return isNaN(d) || monthKeyOf(d) !== monthKeyOf(new Date());

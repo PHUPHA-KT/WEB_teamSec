@@ -39,11 +39,11 @@ function renderRecurring(){
   PEOPLE.concat(['']).forEach(p=>groups[p]=[]);
   recurring.forEach(item=>{
     if(!matchesFilters(item)) return;
-    const key = isTeam2(item) ? 'T2:' + (team2Names().includes(item.person) ? item.person : '') : (PEOPLE.includes(item.person) ? item.person : '');
+    const key = PEOPLE.includes(item.person) ? item.person : '';
     (groups[key] = groups[key] || []).push(item);
   });
 
-  const order = [...PEOPLE, '', ...team2Names().map(n=>'T2:' + n), 'T2:'];
+  const order = [...PEOPLE, ''];
   let any = false;
   order.forEach(person=>{
     const items = groups[person] || [];
@@ -53,9 +53,9 @@ function renderRecurring(){
     const rows = [];
     items.forEach(it=>itemDays(it).filter(d=>dayFilter==='ทั้งหมด' || d===dayFilter || (d===MONTH_DAY && dayFilter===todayThaiDay() && isDateToday(it))).forEach(d=>rows.push({ item: it, rowDay: d })));
     rows.sort((a,b)=> DAY_ORDER.indexOf(a.rowDay) - DAY_ORDER.indexOf(b.rowDay));
-    const t2 = person.startsWith('T2:');
-    const color = t2 ? 'team2' : (person ? PERSON_COLOR[person] : 'gray');
-    const label = t2 ? '🏷 ทีม2 · ' + esc(person.slice(3) || 'ยังไม่ระบุคนทำ') : (person || 'ยังไม่ระบุคนทำ');
+    const color = person ? PERSON_COLOR[person] : 'gray';
+    // ดูทุกทีม: บอกทีมไว้ข้างชื่อ
+    const label = person ? esc(person) + (!viewTeam && multiTeam() ? ' <small>· ' + esc(teamName(teamOfPerson(person))) + '</small>' : '') : 'ยังไม่ระบุคนทำ';
     html += `<div class="person-section">
       <div class="person-head" style="background:var(--${color})">
         <span>${label}</span><small>${items.length} เรื่อง · ${weekEpTotal(items)} ตอน/สัปดาห์</small>

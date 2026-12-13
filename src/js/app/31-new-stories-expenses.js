@@ -11,8 +11,9 @@ let promoteFromNewId = null;   // เรื่องเปิดใหม่ท�
 
 function newStoryProgress(item){
   const c = item.contrib || {};
-  const missing = PEOPLE.filter(p=>!c[p]);
-  return { done: PEOPLE.length - missing.length, total: PEOPLE.length, missing };
+  const members = teamMembers(teamOf(item));
+  const missing = members.filter(p=>!c[p]);
+  return { done: members.length - missing.length, total: members.length, missing };
 }
 // งานประจำที่การ์ดนี้ถูกย้ายไปแล้ว (ถ้างานประจำถูกลบไป = ถือว่ายังไม่ได้ย้าย)
 function promotedTarget(item){
@@ -54,8 +55,9 @@ function renderNewStories(){
 
   const q = searchText.toLowerCase();
   const filtered = newStories.filter(item=>{
+    if(!inView(item)) return false;
     if(q && !((item.code||'').toLowerCase().includes(q) || (item.name||'').toLowerCase().includes(q))) return false;
-    if(newMineOnly && myPerson && (item.contrib||{})[myPerson]) return false;
+    if(newMineOnly && myPerson && ((item.contrib||{})[myPerson] || !teamMembers(teamOf(item)).includes(myPerson))) return false;
     return true;
   });
 
@@ -94,13 +96,13 @@ function renderNewStories(){
           ${promoted
             ? `<span class="promoted-badge" title="เข้างานประจำแล้ว การ์ดนี้จะหายเองเมื่อทุกคนติ๊กครบ">✓ อยู่ในงานประจำแล้ว${pr.missing.length ? ' · รอ: ' + pr.missing.map(esc).join(', ') : ''}</span>`
             : `<button class="btn btn-ghost sched-act ${isDone?'sched-act-ok':''}" onclick="promoteNewToRecurring('${item.id}')" title="ย้ายไปเป็นงานประจำรายสัปดาห์ (ไม่ต้องรอติ๊กครบ)">→ งานประจำ</button>`}
-          <button class="btn btn-ghost sched-act" onclick="openSplitModal('${item.id}')" title="แบ่งตอนให้ 4 คน">✂ ${item.split ? 'ตอน ' + item.split.from + '–' + item.split.to : 'แบ่งตอน'}</button>
+          <button class="btn btn-ghost sched-act" onclick="openSplitModal('${item.id}')" title="แบ่งตอนให้สมาชิกทีม">✂ ${item.split ? 'ตอน ' + item.split.from + '–' + item.split.to : 'แบ่งตอน'}</button>
           <button class="icon-btn" onclick="openNewModal('${item.id}')" title="แก้ไข" style="color:#6b7480;">✎</button>
           <button class="icon-btn" onclick="deleteNewStory('${item.id}')">✕</button>
         </div>
       </div>
       <div class="contrib-grid">
-        ${PEOPLE.map(p=>`
+        ${!viewTeam && multiTeam() ? `<span class="contrib-team">${esc(teamName(teamOf(item)))}</span>` : ''}${teamMembers(teamOf(item)).map(p=>`
           <label class="contrib-item ${(item.contrib||{})[p]?'on':''}">
             <input type="checkbox" ${(item.contrib||{})[p]?'checked':''} onchange="toggleContrib('${item.id}','${p}')">
             ${p}${splitEpsLabel(item, p)}
@@ -152,7 +154,7 @@ function promoteNewToRecurring(id){
     syncMonthDatesField();
   }
   const fromSchedule = schedulePersonFor(item);
-  if(fromSchedule) document.getElementById('rPerson').value = fromSchedule;
+  setPersonField(teamOfPerson(fromSchedule) || teamOf(item), fromSchedule);
   document.getElementById('recurringModalTitle').textContent = 'ย้ายเข้างานประจำ — เลือกวัน' + (fromSchedule ? ' (คนทำจากกำหนดการ: ' + fromSchedule + ')' : 'และคนทำ');
   promoteFromNewId = id;   // saveNewRecurring จะย้ายเรื่องเปิดใหม่ตัวนี้ลงถังขยะให้หลังบันทึก
 }
@@ -200,6 +202,7 @@ function openNewModal(id){
   document.getElementById('nLink').value = item ? (item.link||'') : '';
   document.getElementById('nDrive').value = item ? (item.gdrive||'') : '';
   setNewDayChecks(item ? item.days : [], item ? item.monthDates : null);
+  fillTeamSelect('nTeam', item ? teamOf(item) : defaultTeam());
   openModal('modalNew');
 }
 async function saveNewStory(){
@@ -216,13 +219,16 @@ async function saveNewStory(){
     days: readNewDays().length ? readNewDays() : undefined,
     monthDates: readNewDays().includes(MONTH_DAY) ? parseMonthDates(document.getElementById('nMonthDates').value) : undefined,
   };
+  const team = readTeamField('nTeam');
   if(data.days && data.days.includes(MONTH_DAY) && !data.monthDates.length){ showToast('ใส่วันที่ของเดือน เช่น 8, 18, 28'); document.getElementById('nMonthDates').focus(); return; }
   if(editingNewId){
     const item = newStories.find(n=>n.id===editingNewId);
     if(!item){ showToast('เรื่องนี้ถูกลบไปแล้ว'); closeModal('modalNew'); return; }
     Object.assign(item, data); // เก็บ contrib (ใครทำแล้วบ้าง) ไว้เหมือนเดิม
+    setTeam(item, team);
   } else {
-    newStories.push({ id: uid('n'), ...data, name:'', createdAt: new Date().toISOString(), contrib:{'เหนือ':false,'บิ๊ก':false,'ยูตะ':false,'น๊อต':false} });
+    newStories.push({ id: uid('n'), ...data, name:'', createdAt: new Date().toISOString(), contrib: Object.fromEntries(teamMembers(team).map(p=>[p, false])) });
+    setTeam(newStories[newStories.length-1], team);
     logActivity(`เพิ่มเรื่องเปิดใหม่ "${data.code}"`);
     const src = scheduleSourceForNew && scheduleEntries.find(e=>e.id===scheduleSourceForNew);
     if(src){ src.sentToNew = true; newStories[newStories.length-1].fromScheduleId = src.id; }

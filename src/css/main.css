@@ -123,12 +123,20 @@
   .cal-unassigned{ grid-column:1/-1; }
   .cal-noowner-chip{ border-style:dashed; }
   :root{ --team2:#0e7c86; }
-  .cal-head-team2{ background:var(--team2); }
-  .cal-team2-wrap{ margin-top:22px; }
-  .cal-team2-bar{ display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; font-size:17px; font-weight:800; color:var(--team2); }
-  .cal-team2-bar small{ font-size:12.5px; font-weight:600; color:var(--ink-soft); margin-left:6px; }
-  .team2-check{ margin-left:10px; font-weight:600; font-size:12.5px; color:var(--team2); cursor:pointer; white-space:nowrap; }
-  .team2-check input{ vertical-align:middle; }
+  /* แถบสลับทีม */
+  .team-bar{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:12px 0 10px; }
+  .team-btn{ border:1.5px solid var(--line); background:var(--card); color:var(--ink-soft); border-radius:999px; padding:5px 14px; font:inherit; font-size:13.5px; font-weight:700; cursor:pointer; }
+  .team-btn:hover{ border-color:var(--team2); color:var(--team2); }
+  .team-btn.active{ background:var(--team2); border-color:var(--team2); color:#fff; }
+  .team-gear{ margin-left:auto; font-weight:600; }
+  .team-pick{ margin-left:10px; font-weight:600; font-size:12.5px; color:var(--team2); white-space:nowrap; }
+  label .team-pick select{ width:auto; padding:2px 6px; font-size:12.5px; }
+  .field.team-pick{ margin-left:0; color:inherit; font-size:inherit; font-weight:inherit; white-space:normal; }
+  /* หน้าจัดการทีม */
+  .teams-hint{ font-size:13px; color:var(--ink-soft); margin:0 0 12px; }
+  .team-row{ display:grid; grid-template-columns:120px 1fr 32px; gap:8px; align-items:center; margin-bottom:8px; }
+  .team-row input{ width:100%; }
+  .contrib-team{ align-self:center; font-size:12px; font-weight:700; color:var(--team2); }
   .cal-blue{ background:var(--blue-bg); }
   .cal-green{ background:var(--green-bg); }
   .cal-purple{ background:var(--purple-bg); }

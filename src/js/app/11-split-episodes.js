@@ -1,22 +1,32 @@
 // ===== แบ่งตอนเรื่องเปิดใหม่ (แจกวนทีละคน) =====
-// - น๊อตอยู่ท้ายสุดเสมอ = ได้น้อยสุด (หรือเท่า)
-// - อีก 3 คนผลัดกันเป็นคนแรก (ได้เยอะสุด) ทุกครั้งที่แบ่งเรื่องใหม่ — จำรอบไว้ที่ key split_next (ใช้ร่วมทั้งทีม)
+// - ลำดับของแต่ละทีม (splitConf): คนท้ายสุดคงที่ (ทีม1 = น๊อต ได้น้อยสุดหรือเท่า) ที่เหลือผลัดกันเป็นคนแรก (ได้เยอะสุด)
+// - ผลัดทุกครั้งที่แบ่งเรื่องใหม่ — จำรอบไว้ที่ key split_next (ทีม1) / split_next_<id> (ทีมอื่น) ใช้ร่วมทั้งทีม
 // - เก็บผลไว้ที่ item.split = { from, to, order, at, by }  (แบ่งใหม่เรื่องเดิม = ไม่วนรอบเพิ่ม)
-const SPLIT_LAST = 'น๊อต';
-const SPLIT_ROTATE = ['บิ๊ก', 'ยูตะ', 'เหนือ'];
-let splitNext = 0;          // คนแรกของเรื่องถัดไป = SPLIT_ROTATE[splitNext]
+let splitNext = 0;          // คนแรกของเรื่องถัดไป = rotate[splitNext] ของทีมเรื่องที่เปิดอยู่
 let splitDraft = null;      // { id, from, to, order }
 
-async function loadSplitNext(){
+// { rotate, last } ของทีม: ลำดับผลัดที่ตั้งไว้ (เฉพาะคนที่ยังอยู่) + สมาชิกใหม่ต่อท้าย
+function splitConf(teamId){
+  const t = teamById(teamId), members = t ? t.members : [];
+  const last = t && t.splitLast && members.includes(t.splitLast) ? t.splitLast : '';
+  const base = ((t && t.splitRotate) || []).filter(p=>members.includes(p) && p !== last);
+  return { rotate: base.concat(members.filter(p=>p !== last && !base.includes(p))), last };
+}
+function splitNextKey(teamId){ return teamId === 1 ? 'split_next' : 'split_next_' + teamId; }
+async function loadSplitNext(teamId){
+  const n0 = splitConf(teamId).rotate.length || 1;
+  splitNext = 0;
   try{
-    const r = await window.storage.get('split_next', true);
+    const r = await window.storage.get(splitNextKey(teamId), true);
     const n = parseInt(r && r.value, 10);
-    splitNext = isNaN(n) ? 0 : ((n % 3) + 3) % 3;
+    splitNext = isNaN(n) ? 0 : ((n % n0) + n0) % n0;
   }catch(e){}
 }
-function splitOrderFrom(first){
-  const i = ((first % 3) + 3) % 3;
-  return [...SPLIT_ROTATE.slice(i), ...SPLIT_ROTATE.slice(0, i), SPLIT_LAST];
+// ลำดับแบ่งตอน: เริ่มที่ rotate[first] วนครบ แล้วต่อด้วยคนท้ายสุด
+function splitOrderFrom(first, rotate, last){
+  const n = rotate.length || 1;
+  const i = ((first % n) + n) % n;
+  return [...rotate.slice(i), ...rotate.slice(0, i), ...(last ? [last] : [])];
 }
 function computeSplit(from, to, order){
   const out = {};
@@ -41,8 +51,12 @@ async function openSplitModal(id){
   const item = newStories.find(n=>n.id===id);
   if(!item) return;
   const s = item.split;
-  if(!s) await loadSplitNext();   // เอารอบล่าสุดของทีม (เพื่อนอาจเพิ่งแบ่งเรื่องอื่นไป)
-  splitDraft = { id, from: s ? s.from : 1, to: s ? s.to : '', order: s ? s.order.slice() : splitOrderFrom(splitNext) };
+  const conf = splitConf(teamOf(item));
+  if(!s){
+    if(!conf.rotate.length && !conf.last){ showToast(teamName(teamOf(item)) + ' ยังไม่มีสมาชิก — เพิ่มที่ ⚙️ จัดการทีม'); return; }
+    await loadSplitNext(teamOf(item));   // เอารอบล่าสุดของทีม (เพื่อนอาจเพิ่งแบ่งเรื่องอื่นไป)
+  }
+  splitDraft = { id, team: teamOf(item), from: s ? s.from : 1, to: s ? s.to : '', order: s ? s.order.slice() : splitOrderFrom(splitNext, conf.rotate, conf.last) };
   const old = document.getElementById('modalSplit'); if(old) old.remove();
   const back = document.createElement('div');
   back.className = 'modal-backdrop show';
@@ -105,8 +119,10 @@ function reorderSplit(from, to){
 function moveSplit(i, dir){ const j = i + dir; if(j >= 0 && j < splitDraft.order.length) reorderSplit(i, j); }
 function rotateSplitOrder(){
   if(!splitDraft) return;
-  const r = splitDraft.order.filter(p=>p !== SPLIT_LAST);
-  splitDraft.order = [...r.slice(1), r[0], SPLIT_LAST];
+  const last = splitConf(splitDraft.team).last;
+  const r = splitDraft.order.filter(p=>p !== last);
+  if(!r.length) return;
+  splitDraft.order = [...r.slice(1), r[0], ...(splitDraft.order.includes(last) ? [last] : [])];
   renderSplitPreview();
 }
 async function copySplit(){
@@ -129,9 +145,10 @@ async function saveSplit(){
   await persistNew(false);
   // เรื่องใหม่ = วนรอบให้คนถัดไปได้เยอะ (ต่อจากคนแรกที่ใช้จริง เผื่อกด ↻ เอง)
   if(firstTime){
-    const used = SPLIT_ROTATE.indexOf(item.split.order[0]);
-    splitNext = ((used < 0 ? splitNext : used) + 1) % 3;
-    try{ await window.storage.set('split_next', String(splitNext), true); }catch(e){}
+    const rot = splitConf(teamOf(item)).rotate, n = rot.length || 1;
+    const used = rot.indexOf(item.split.order[0]);
+    splitNext = ((used < 0 ? splitNext : used) + 1) % n;
+    try{ await window.storage.set(splitNextKey(teamOf(item)), String(splitNext), true); }catch(e){}
   }
   showToast('บันทึกการแบ่งตอนแล้ว');
 }

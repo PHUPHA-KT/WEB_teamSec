@@ -45,7 +45,7 @@ function load(file){
   const html = fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r\n/g, '\n');
   const fns = ['mergeById','mergeField','isPlainObj','mergeItemFields','itemDays','isMultiDay','normalizeDays',
     'epKey','sortEpisodes','parseEpisodeInput','weekEpCount','weekEpTotal','codeSerial','sourceInfo','pruneTrash','resetNonPendingToPending','dayStatus','setDayStatus',
-    'isDateType','monthDates','parseMonthDates','ymdOf','effDateOnly','effectiveNow','currentOccurrence','nextOccurrence','isDateToday','dateOccPassed','computeSplit','splitOrderFrom','isPaused','addDaysYmd'];
+    'isDateType','monthDates','parseMonthDates','ymdOf','effDateOnly','effectiveNow','currentOccurrence','nextOccurrence','isDateToday','dateOccPassed','computeSplit','splitOrderFrom','isPaused','addDaysYmd','teamOf','setTeam','teamById','splitConf'];
   const code = [constLine(html,'DAY_ORDER'), constLine(html,'WEEKDAY_ONLY'), constLine(html,'TRASH_MAX'), constLine(html,'TRASH_KEEP_DAYS'), constLine(html,'MONTH_DAY'), constLine(html,'DAY_ROLLOVER_HOUR'), constLine(html,'SPLIT_LAST'), constLine(html,'SPLIT_ROTATE')]
     .concat(fns.map(n => extract(html, n) || '')).join('\n');
   const SOURCE = /const SOURCE_ABBR = \{[\s\S]*?\n\};/.exec(html);
@@ -121,11 +121,25 @@ function suite(file, staging){
     eq(ex1, { 'บิ๊ก':[0,4,8,12,16,20], 'ยูตะ':[1,5,9,13,17,21], 'เหนือ':[2,6,10,14,18], 'น๊อต':[3,7,11,15,19] }, 'split: ตอน 0–21');
     eq(F.computeSplit(1, 8, ['ยูตะ','บิ๊ก','เหนือ','น๊อต']), { 'ยูตะ':[1,5], 'บิ๊ก':[2,6], 'เหนือ':[3,7], 'น๊อต':[4,8] }, 'split: ตอน 1–8');
     eq(F.computeSplit(0, 8, ['บิ๊ก','ยูตะ','เหนือ','น๊อต'])['บิ๊ก'], [0,4,8], 'split: ตอน 0–8');
-    eq([0,1,2,3].map(i=>F.splitOrderFrom(i).join(',')), ['บิ๊ก,ยูตะ,เหนือ,น๊อต','ยูตะ,เหนือ,บิ๊ก,น๊อต','เหนือ,บิ๊ก,ยูตะ,น๊อต','บิ๊ก,ยูตะ,เหนือ,น๊อต'], 'split: วนคนได้เยอะ / น๊อตท้ายเสมอ');
+    // splitOrderFrom(first, rotate, last) ตั้งแต่มีหลายทีม (เว็บหลักที่ล็อกไว้อาจยังเป็นแบบเดิม splitOrderFrom(first))
+    const so = i => F.splitOrderFrom.length >= 3 ? F.splitOrderFrom(i, ['บิ๊ก','ยูตะ','เหนือ'], 'น๊อต') : F.splitOrderFrom(i);
+    eq([0,1,2,3].map(i=>so(i).join(',')), ['บิ๊ก,ยูตะ,เหนือ,น๊อต','ยูตะ,เหนือ,บิ๊ก,น๊อต','เหนือ,บิ๊ก,ยูตะ,น๊อต','บิ๊ก,ยูตะ,เหนือ,น๊อต'], 'split: วนคนได้เยอะ / น๊อตท้ายเสมอ');
     for(let n = 1; n <= 30; n++){
-      const m = F.computeSplit(1, n, F.splitOrderFrom(n % 3)); const c = Object.values(m).map(a=>a.length);
+      const m = F.computeSplit(1, n, so(n % 3)); const c = Object.values(m).map(a=>a.length);
       if(!(m['น๊อต'].length === Math.min(...c) && Math.max(...c) - Math.min(...c) <= 1)){ eq(c, 'balanced', 'split: น๊อตน้อยสุด n=' + n); break; }
     }
+  }
+  // ทีม: ไม่มี team = ทีม1 · ทีม1 ไม่เก็บ team · ลำดับแบ่งตอนของทีม (คนท้ายคงที่ / สมาชิกใหม่ต่อท้าย / ไม่มีคนท้าย)
+  if(F.teamOf && F.splitConf){
+    eq([F.teamOf({}), F.teamOf({team:2}), F.teamOf({team:'3'}), F.teamOf(null)], [1,2,3,1], 'team: teamOf');
+    const a = {team:2}; F.setTeam(a, 1); const b = {}; F.setTeam(b, 3);
+    eq([a, b], [{}, {team:3}], 'team: setTeam ทีม1 = ลบ field');
+    ctx.teams = [{ id:1, name:'ทีม1', members:['เหนือ','บิ๊ก','ยูตะ','น๊อต','ใหม่'], splitRotate:['บิ๊ก','ยูตะ','เหนือ'], splitLast:'น๊อต' },
+                 { id:2, name:'ทีม2', members:['ก','ข'] }];
+    eq(F.splitConf(1), { rotate:['บิ๊ก','ยูตะ','เหนือ','ใหม่'], last:'น๊อต' }, 'team: splitConf ทีม1 + สมาชิกใหม่ต่อท้าย');
+    eq(F.splitConf(2), { rotate:['ก','ข'], last:'' }, 'team: splitConf ทีมที่ไม่มีคนท้าย');
+    eq(F.splitConf(9), { rotate:[], last:'' }, 'team: splitConf ทีมที่ไม่มี');
+    eq([0,1,2].map(i=>F.splitOrderFrom(i, ['ก','ข'], '').join(',')), ['ก,ข','ข,ก','ก,ข'], 'team: splitOrderFrom ไม่มีคนท้าย');
   }
   // พักชั่วคราว: ก่อนวันกลับ = พัก, ถึงวันกลับ (หลัง 2 ทุ่มคืนก่อน) = ปกติ, ไม่นับตอน/สัปดาห์
   if(F.isPaused){

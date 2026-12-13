@@ -6,6 +6,7 @@ const SEED_EXPENSES = []; // ข้อมูลจริงย้ายไป Su
 const SEED_SCHEDULE = []; // ข้อมูลจริงย้ายไป Supabase แล้ว (backup: seed-backup.json)
 
 
+// PEOPLE / PERSON_COLOR = สมาชิกของทีมที่ดูอยู่ — applyTeams() (16-teams.js) แก้ในตัวตามข้อมูล teams
 const PEOPLE = ['เหนือ','บิ๊ก','ยูตะ','น๊อต'];
 const PERSON_COLOR = {'เหนือ':'blue','บิ๊ก':'green','ยูตะ':'purple','น๊อต':'orange'};
 const DAY_ORDER = ['จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์','อาทิตย์','ตามวันที่','ไม่ระบุวัน','จบแล้ว'];

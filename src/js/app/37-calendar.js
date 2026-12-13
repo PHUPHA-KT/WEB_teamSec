@@ -30,9 +30,9 @@ function calNewTrayHtml(){
   // ไม่มีรหัสเรื่อง (ต้องขึ้นต้นด้วย ตัวเลข-ตัวเลข เช่น 18-28, 7-18-53) = งานอื่น/โน้ต ไม่ต้องลงปฏิทิน
   const isDigits = s => s !== '' && [...s].every(ch=>ch >= '0' && ch <= '9');
   const hasCode = n => { const p = String(n.code || '').trim().split('-'); return p.length >= 2 && isDigits(p[0]) && isDigits(p[1]); };
-  const list = newStories.filter(n=>!promotedTarget(n) && !inRecurring(n) && !ended(n) && hasCode(n));
+  const list = newStories.filter(n=>inView(n) && !promotedTarget(n) && !inRecurring(n) && !ended(n) && hasCode(n));
   // งานประจำที่ยังไม่ระบุคนทำ (ไม่ใช่รหัส 0-) — ลากไปวางช่องคน × วันเพื่อให้คนทำ
-  const noOwner = recurring.filter(r=>!PEOPLE.includes(r.person) && !isTeam2(r) && !isEffectivelyDropped(r) && !String(r.code || '').trim().startsWith('0-'));
+  const noOwner = recurring.filter(r=>!PEOPLE.includes(r.person) && inView(r) && !isEffectivelyDropped(r) && !String(r.code || '').trim().startsWith('0-'));
   if(!list.length && !noOwner.length) return '';
   return `<div class="cal-tray">
     <div class="cal-tray-head">🆕 เรื่องเปิดใหม่${noOwner.length ? ' · ❔ ยังไม่ระบุคนทำ' : ''} <small>ลากไปวางช่องคน × วัน เพื่อย้ายเข้างานประจำ · ดับเบิลคลิกเพื่อแก้</small></div>
@@ -45,7 +45,7 @@ function placeNewStory(newId, person, day){
   const n = newStories.find(x=>x.id===newId);
   if(!n) return;
   promoteNewToRecurring(newId);
-  setPersonField(!PEOPLE.includes(person) && team2Names().includes(person), person);
+  setPersonField(teamOfPerson(person) || teamOf(n), person);
   setDayChecks([day]);
   syncMonthDatesField();
   document.getElementById('recurringModalTitle').textContent = 'ย้ายเข้างานประจำ — ' + person + ' · ' + (CAL_DAY_LABEL[day] || day);
@@ -57,7 +57,7 @@ function renderCalendar(){
   const active = recurring.filter(r=>!isEffectivelyDropped(r));
 
   let html = `<div class="cal-grid">`;
-  const unassigned = active.filter(r=>!PEOPLE.includes(r.person) && !isTeam2(r) && String(r.code || '').trim().startsWith('0-'));
+  const unassigned = active.filter(r=>!PEOPLE.includes(r.person) && inView(r) && String(r.code || '').trim().startsWith('0-'));
   [...PEOPLE, ...(unassigned.length ? [''] : [])].forEach(person=>{
     const mine = person ? active.filter(r=>r.person===person) : unassigned;
     const color = person ? PERSON_COLOR[person] : 'gray';
@@ -89,8 +89,7 @@ function renderCalendar(){
     </div>
     <div class="cal-legend"><span class="cal-chip cal-multi">เรื่อง<span class="cal-chip-tag">×3/สัปดาห์</span></span> ลงหลายวันต่อสัปดาห์ <span class="cal-chip cal-monthly">เรื่อง<span class="cal-chip-tag">📅 8·18·28</span></span> ลงตามวันที่ของเดือน</div>
     ${calNewTrayHtml()}
-    <div id="calCapture">${html}</div>
-    ${team2CalendarHtml(active)}`;
+    <div id="calCapture">${html}</div>`;
   bindCalendarDrag(container);
 }
 
@@ -125,7 +124,7 @@ async function moveCalendarItem(id, person, day, fromDay){
   // ย้ายคนทั้งที่มีตอนค้าง -> ถามว่าหนี้เก่าให้ใครเคลียร์ (ปิดกล่อง = ยกเลิกการย้าย)
   if(person !== item.person && !(await resolveBacklogOnReassign(item, person))){ renderCalendar(); return; }
   item.person = person;
-  if(PEOPLE.includes(person)) delete item.team; else if(team2Names().includes(person)) item.team = 2;
+  if(teamOfPerson(person)) setTeam(item, teamOfPerson(person));   // วางช่องคนทีมอื่น = ย้ายทีมตามคน
   if(collapse){
     item.days = [day];
     normalizeDays(item);

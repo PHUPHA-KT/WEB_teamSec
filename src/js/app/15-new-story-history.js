@@ -10,8 +10,8 @@ function syncNewStoryHistory(){
     const old = byId.get(n.id) || {};
     const contribAt = { ...(old.contribAt || {}) };
     Object.keys(n.contribAt || {}).forEach(p=>{ contribAt[p] = n.contribAt[p]; });
-    PEOPLE.forEach(p=>{ if(!(n.contrib || {})[p]) delete contribAt[p]; });   // เอาติ๊กออก = ยังไม่เสร็จ
-    const allDone = PEOPLE.every(p=>(n.contrib || {})[p]);
+    teamMembers(teamOf(n)).forEach(p=>{ if(!(n.contrib || {})[p]) delete contribAt[p]; });   // เอาติ๊กออก = ยังไม่เสร็จ
+    const allDone = newStoryAllDone(n);
     const times = Object.values(contribAt).sort();
     const promoted = n.promotedId ? recurring.find(r=>r.id === n.promotedId) : null;
     const rec = {
@@ -23,6 +23,7 @@ function syncNewStoryHistory(){
       promotedCode: promoted ? promoted.code : (old.promotedCode || ''),
       removedAt: '',
     };
+    if(teamOf(n) !== 1) rec.team = teamOf(n);
     const same = JSON.stringify({ ...rec, updatedAt: old.updatedAt }) === JSON.stringify(old);
     if(!same){ rec.updatedAt = now; byId.set(n.id, rec); changed = true; }
   });
@@ -30,7 +31,7 @@ function syncNewStoryHistory(){
   (trash || []).forEach(t=>{
     const n = t && t.coll === 'newstories' ? t.item : null;
     if(!n || !n.id || byId.has(n.id) || live.has(n.id)) return;
-    const allDone = PEOPLE.every(p=>(n.contrib || {})[p]);
+    const allDone = newStoryAllDone(n);
     const promoted = n.promotedId ? recurring.find(r=>r.id === n.promotedId) : null;
     byId.set(n.id, {
       id: n.id, code: n.code || '', link: n.link || '', createdAt: n.createdAt || '',
@@ -47,7 +48,7 @@ function syncNewStoryHistory(){
     if(live.has(id) || h.doneAt || h.removedAt) return;
     const t = (trash || []).find(x=>x.coll === 'newstories' && x.item && x.item.id === id);
     const n = t ? t.item : null;
-    const allDone = n && PEOPLE.every(p=>(n.contrib || {})[p]);
+    const allDone = n && newStoryAllDone(n);
     if(allDone){
       const contribAt = { ...(h.contribAt || {}), ...(n.contribAt || {}) };
       const times = Object.values(contribAt).sort();
@@ -98,7 +99,7 @@ function renderNewHistory(){
       <th>เรื่อง</th><th>มาเมื่อ</th><th>ใครได้ตอนไหน · เสร็จวันไหน</th><th>เสร็จครบ</th></tr></thead><tbody>
     ${list.map(h=>{
       const m = h.split ? computeSplit(h.split.from, h.split.to, h.split.order) : null;
-      const people = (h.split ? h.split.order : PEOPLE).map(p=>{
+      const people = (h.split ? h.split.order : teamMembers(h.team || 1)).map(p=>{
         const eps = m ? (m[p] || []) : null;
         const at = (h.contribAt || {})[p];
         return `<div class="nh-person"><b>${esc(p)}</b>${eps ? ` <span class="nh-eps">${eps.length ? 'ตอน ' + eps.join(', ') : '—'}</span>` : ''} <span class="nh-at ${at ? 'nh-done' : ''}">${at ? '✓ ' + fmtShortDate(at) : 'ยังไม่เสร็จ'}</span></div>`;

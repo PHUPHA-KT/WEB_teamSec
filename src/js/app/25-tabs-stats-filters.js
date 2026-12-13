@@ -21,7 +21,9 @@ function closeModal(id){
 }
 
 function renderStats(){
-  const active = recurring.filter(r=>!isEffectivelyDropped(r) && !isTeam2(r));
+  applyTeams();
+  renderTeamBar();
+  const active = recurring.filter(r=>!isEffectivelyDropped(r) && inView(r));
   const total = active.length;
   const doneToday = active.reduce((n,r)=> n + itemDays(r).filter(d=>dayStatus(r,d)==='done').length, 0);
   const storiesOverdue = active.filter(r=>pendingEpCount(r)>0).length;
@@ -32,7 +34,7 @@ function renderStats(){
     <div class="stat-chip stat-min"><b>${total}</b> เรื่องประจำ</div>
     <div class="stat-chip"><b>${doneToday}</b> ทำแล้วสัปดาห์นี้</div>
     ${episodesOverdue ? `<div class="stat-chip" style="background:rgba(224,64,58,.35);"><b>${episodesOverdue}</b> ตอนค้าง (${storiesOverdue} เรื่อง)</div>` : ''}
-    <div class="stat-chip stat-min"><b>${newStories.length}</b> เรื่องเปิดใหม่</div>
+    <div class="stat-chip stat-min"><b>${newStories.filter(inView).length}</b> เรื่องเปิดใหม่</div>
     ${upcoming ? `<div class="stat-chip stat-min"><b>${upcoming}</b> เรื่องจะเปิดเร็วๆนี้</div>` : ''}
     <div class="stat-chip stat-min"><b>${totalSpent.toLocaleString('th-TH')}</b> บาทที่ใช้ไป</div>
     ${backupStaleChip()}
@@ -87,6 +89,7 @@ function myPendingEpTotal(){
 async function showMyPending(){
   if(!myPerson){ await promptSetMe(); if(!myPerson) return; }   // เลือกชื่อแล้วเข้าโหมดงานค้างต่อเลย
   if(showOnlyPending && personFilter === myPerson){ showOnlyPending = false; renderRecurring(); return; }   // กดซ้ำ = ออก
+  if(!PEOPLE.includes(myPerson) && teamOfPerson(myPerson)){ viewTeam = teamOfPerson(myPerson); applyTeams(); renderStats(); try{ await window.storage.set('view_team', String(viewTeam), false); }catch(e){} }   // ฉันอยู่ทีมอื่น -> สลับไปทีมของฉัน
   personFilter = myPerson;
   dayFilter = 'ทั้งหมด';
   showDropped = false;
@@ -94,6 +97,7 @@ async function showMyPending(){
   renderRecurring();
 }
 function matchesFilters(item){
+  if(!inView(item)) return false;   // เฉพาะทีมที่ดูอยู่
   // เรื่องที่ดรอปจริง (ทำเครื่องหมาย + ไม่มีตอนค้าง) จะซ่อนไว้ ยกเว้นเปิดโหมดดูเรื่องดรอป
   const effDropped = isEffectivelyDropped(item);
   if(effDropped && !showDropped) return false;

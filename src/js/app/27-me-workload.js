@@ -1,13 +1,19 @@
 // ===== "ฉันคือใคร" + งานของฉัน =====
 async function promptSetMe(){
-  const opts = PEOPLE.map(p=>({ value: p, label: p + (p === myPerson ? ' ⭐' : ''), bg: 'var(--' + PERSON_COLOR[p] + '-bg)', fg: 'var(--' + PERSON_COLOR[p] + ')' }));
+  const opts = allMembers().map(p=>({ value: p, label: p + (p === myPerson ? ' ⭐' : ''), hint: multiTeam() ? teamName(teamOfPerson(p)) : '', bg: 'var(--' + PERSON_COLOR[p] + '-bg)', fg: 'var(--' + PERSON_COLOR[p] + ')' }));
   if(myPerson) opts.push({ value: '', label: 'ล้าง', hint: 'ไม่ระบุว่าเป็นใคร', bg: 'var(--gray-bg)', fg: 'var(--ink-soft)' });
   const choice = await uiPick('ฉันคือใคร', 'เลือกชื่อของคุณ (จำไว้เฉพาะเครื่องนี้)', opts);
   if(choice === null) return;
   myPerson = choice;
   try{ await window.storage.set('me', myPerson, false); }catch(e){}
+  // ฉันอยู่ทีมอื่นจากที่ดูอยู่ -> สลับไปดูทีมของฉัน
+  if(myPerson && viewTeam && teamOfPerson(myPerson) !== viewTeam){
+    viewTeam = teamOfPerson(myPerson);
+    try{ await window.storage.set('view_team', String(viewTeam), false); }catch(e){}
+  }
+  applyTeams();
   if(myPerson) personFilter = myPerson;
-  renderRecurring();
+  render();
 }
 
 // ===== ภาระแต่ละคน (นับเฉพาะเรื่องที่ยังไม่ดรอป) =====

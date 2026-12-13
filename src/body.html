@@ -12,6 +12,8 @@
   <div class="stat-row" id="statRow"></div>
 </header>
 
+<div class="team-bar" id="teamBar"></div>
+
 <div class="tabs">
   <button class="tab-btn active" data-tab="recurring">งานประจำ</button>
   <button class="tab-btn" data-tab="calendar">ตารางปฏิทิน</button>
@@ -36,7 +38,7 @@
     <div class="field"><label>รหัสเรื่อง (เช่น 4-9)</label><input id="rCode" type="text" placeholder="ไม่บังคับ"></div>
     <div class="field"><label>ชื่อแปล (ไทย)</label><input id="rName" type="text" placeholder="ชื่อเรื่องภาษาไทย"></div>
     <div class="field"><label>ชื่อต้นฉบับ</label><input id="rOrigName" type="text" placeholder="เกาหลี / ญี่ปุ่น / อังกฤษ"></div>
-    <div class="field"><label>คนทำ <span class="team2-check"><input type="checkbox" id="rTeam2" onchange="setPersonField(this.checked, '')"> 🏷 ทีม2</span></label>
+    <div class="field"><label>คนทำ <span class="team-pick">ทีม <select id="rTeam" onchange="setPersonField(+this.value, '')"></select></span></label>
       <select id="rPerson"><option value="">— ยังไม่ระบุ —</option><option value="เหนือ">เหนือ</option><option value="บิ๊ก">บิ๊ก</option><option value="ยูตะ">ยูตะ</option><option value="น๊อต">น๊อต</option></select>
     </div>
     <div class="field"><label>วัน</label>
@@ -57,6 +59,7 @@
 <div class="modal-backdrop" id="modalNew">
   <div class="modal">
     <h3 id="newModalTitle">เพิ่มเรื่องเปิดใหม่</h3>
+    <div class="field team-pick"><label>ทีม</label><select id="nTeam"></select></div>
     <div class="field"><label>รหัส/ชื่อเรื่อง</label><input id="nCode" type="text" placeholder="เช่น 18-27 หรือ ชื่อเรื่อง"></div>
     <div class="field"><label>ลิงก์ต้นทาง (ไม่บังคับ)</label><input id="nLink" type="text" placeholder="https://"></div>
     <div class="field"><label>ลิงก์ Google Drive (ไม่บังคับ)</label><input id="nDrive" type="text" placeholder="https://drive.google.com/..."></div>
@@ -163,7 +166,8 @@
       <p>ระบบจัดคิวงานคัดเรื่องของทีม — แชร์ข้อมูลร่วมกันทุกคน ใครแก้อะไรทุกคนเห็นเหมือนกัน <b>อัปเดตเองอัตโนมัติทุกไม่กี่วินาที</b> ไม่ต้องรีเฟรช · ถ้ากำลังพิมพ์/แก้อะไรอยู่ ระบบรอให้เสร็จก่อนค่อยอัปเดต · หลายคนแก้คนละเรื่องพร้อมกันได้ ระบบรวมให้ไม่ทับกัน</p>
 
       <h4 style="color:var(--blue);">🚀 เริ่มใช้ครั้งแรก</h4>
-      <p>กด <b>⚙️</b> ในแท็บงานประจำ ตั้งว่า "ฉันคือใคร" (เหนือ/บิ๊ก/ยูตะ/น๊อต) — จำเฉพาะเครื่องคุณ ใช้สำหรับปุ่ม ⭐ งานของฉัน และบันทึกประวัติว่าเป็นคุณ</p>
+      <p>กด <b>⚙️</b> ในแท็บงานประจำ ตั้งว่า "ฉันคือใคร" (เลือกชื่อตัวเอง) — จำเฉพาะเครื่องคุณ ใช้สำหรับปุ่ม ⭐ งานของฉัน และบันทึกประวัติว่าเป็นคุณ</p>
+      <p><b>ทีม</b> — ปุ่มแถวบนสุดสลับดูทีม (ทีม1 / ทีม2 / ทุกทีม) แต่ละทีมมีงานประจำ ปฏิทิน เรื่องเปิดใหม่ และสถิติของตัวเอง · กด <b>⚙️ จัดการทีม</b> เพื่อเพิ่มทีม แก้ชื่อ แก้สมาชิก · ย้ายเรื่องข้ามทีม: แก้เรื่องแล้วเลือกทีม หรือดู "ทุกทีม" ในปฏิทินแล้วลากไปช่องคนทีมอื่น</p>
 
       <div class="divider"></div>
       <p style="font-weight:800;font-size:14px;color:var(--ink);">📑 4 แท็บหลัก</p>
@@ -272,11 +276,7 @@
     <div class="field"><label>วันที่จะเปิด (ตอนที่เหลือ / ทั้งเรื่อง)</label><div class="date-row"><input id="sDate" type="date"><button type="button" class="btn btn-ghost date-today" onclick="setDateToday('sDate')">วันนี้</button></div></div>
     <div class="field"><label>รหัส/ชื่อเรื่อง</label><input id="sTitle" type="text" placeholder="เช่น 18-28 หรือ ชื่อเรื่อง"></div>
     <div class="field"><label>คนทำ (ไม่บังคับ)</label>
-      <select id="sPerson">
-        <option value="">— ยังไม่ระบุ —</option>
-        <option value="เหนือ">เหนือ</option><option value="บิ๊ก">บิ๊ก</option>
-        <option value="ยูตะ">ยูตะ</option><option value="น๊อต">น๊อต</option>
-      </select>
+      <select id="sPerson"><option value="">— ยังไม่ระบุ —</option></select>
     </div>
     <div class="field"><label>สถานะ</label>
       <select id="sStatus">

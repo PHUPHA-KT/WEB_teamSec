@@ -30,7 +30,7 @@ if (DATA) {
     expenses: d.expenses || [], schedule_entries: d.schedule_entries || [],
     trash: d.trash || [], day_links: d.day_links || [], day_links_archive: d.day_links_archive || [],
     activity: d.activity || [],
-    new_story_history: d.new_story_history || [], team2_members: d.team2_members || [],
+    new_story_history: d.new_story_history || [], team2_members: d.team2_members || [], ...(Array.isArray(d.teams) ? { teams: d.teams } : {}),
   });
   for (const pre of ['', 'stg_']) {           // ใส่ทั้งเว็บหลักและเว็บทดลอง
     KV['g:' + pre + 'appdata'] = appdata;

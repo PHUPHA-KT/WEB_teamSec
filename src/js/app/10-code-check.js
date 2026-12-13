@@ -32,7 +32,7 @@ function schedulePersonFor(newItem){
     const ser = codeSerial(newItem.code);
     if(ser !== null) e = scheduleEntries.find(x=>x.person && codeSerial(x.title) === ser) || e;
   }
-  return e && PEOPLE.includes(e.person) ? e.person : '';
+  return e && allMembers().includes(e.person) ? e.person : '';
 }
 
 // พิมพ์ค้นหา: รอหยุดพิมพ์ 150ms ค่อยวาดใหม่ (เดิมวาดทั้งรายการทุกตัวอักษร)

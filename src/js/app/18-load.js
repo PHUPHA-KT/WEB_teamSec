@@ -30,6 +30,7 @@ async function loadAll(){
   activity        = (app && Array.isArray(app.activity))          ? app.activity : [];
   newStoryHistory = (app && Array.isArray(app.new_story_history)) ? app.new_story_history : [];
   team2Members    = (app && Array.isArray(app.team2_members))     ? app.team2_members : [];
+  teams           = (app && Array.isArray(app.teams))             ? app.teams : [];
 
   let needSave = false;
   if(!recurring){ recurring = SEED_RECURRING; needSave = true; }
@@ -41,7 +42,7 @@ async function loadAll(){
   snapshotAll();
 
   // migration: backfill Google Drive links + ตอนค้าง สำหรับข้อมูลที่บันทึกก่อนมีฟิลด์นี้
-  let migrated = false;
+  let migrated = ensureTeams();   // ยังไม่มีทีม -> สร้างจากทีมเดิม (4 คน + ทีม2)
   const codeCounts = {};
   recurring.forEach(it=>{ codeCounts[it.code] = (codeCounts[it.code]||0)+1; });
   const codeUnique = code => codeCounts[code] === 1;
@@ -90,7 +91,7 @@ async function loadAll(){
   }catch(e){ myPerson = ''; }
   if(!myPerson){
     const u = (window.storage && window.storage.currentUser) ? window.storage.currentUser() : null;
-    if(u && u.name && PEOPLE.includes(u.name)){
+    if(u && u.name && allMembers().includes(u.name)){
       myPerson = u.name;
       try{ await window.storage.set('me', myPerson, false); }catch(e){}
     }
@@ -99,6 +100,7 @@ async function loadAll(){
     const atf = await window.storage.get('auto_today', false);
     autoTodayFilter = atf ? (atf.value === '1') : true; // ค่าเริ่มต้น: เปิด
   }catch(e){ autoTodayFilter = true; }
+  await loadViewTeam();
   applyTodayFilter();
 
   // บันทึกครั้งเดียวถ้ามีการ seed/migrate/reset (เขียน appdata ก้อนเดียว)

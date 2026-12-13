@@ -14,6 +14,7 @@ function snapshotAll(){
   lastSeen['activity'] = JSON.stringify(activity);
   lastSeen['new_story_history'] = JSON.stringify(newStoryHistory);
   lastSeen['team2_members'] = JSON.stringify(team2Members);
+  lastSeen['teams'] = JSON.stringify(teams);
 }
 
 // true ถ้ากำลังมีอะไรที่ไม่ควรถูกรบกวนด้วยการวาดใหม่ (พิมพ์ค้นหาอยู่ / เปิดหน้าต่างแก้ไขอยู่)
@@ -22,7 +23,7 @@ function isBusyEditing(){
   if(ae && (ae.id==='searchBox' || ae.id==='searchBox2')) return true;
   // เปิดหน้าต่างแก้ไขที่มีฟอร์มค้างอยู่ (เว้น modalHelp/modalBackup ที่ไม่กระทบข้อมูล)
   // (modalTrash/History/DayArchive เป็นหน้าดูอย่างเดียว วาดใหม่ได้เลย — pollOnce วาดให้)
-  const editingModals = ['modalRecurring','modalNew','modalExpense','modalSchedule','modalEpisodes','modalConfirm','modalPrompt'];
+  const editingModals = ['modalRecurring','modalNew','modalExpense','modalSchedule','modalEpisodes','modalConfirm','modalPrompt','modalTeams','modalSplit'];
   return editingModals.some(id=>{
     const el = document.getElementById(id);
     return el && el.classList.contains('show');

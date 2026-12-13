@@ -7,7 +7,7 @@ let missedOpen = false;
 function missedRows(){
   const rows = [];
   recurring.forEach(item=>{
-    if(isEffectivelyDropped(item) || isPaused(item) || isTeam2(item)) return;
+    if(isEffectivelyDropped(item) || isPaused(item) || !inView(item)) return;
     if(personFilter !== 'ทั้งหมด' && !isPersonInvolved(item, personFilter)) return;
     itemDays(item).forEach(day=>{
       if((day === MONTH_DAY ? dateOccPassed(item) : dayHasPassed(day)) && dayStatus(item, day) === 'pending') rows.push({ item, day });

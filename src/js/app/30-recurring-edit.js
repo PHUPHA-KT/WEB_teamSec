@@ -123,7 +123,7 @@ function openRecurringModal(id){
   document.getElementById('rCode').value = item ? (item.code||'') : '';
   document.getElementById('rName').value = item ? (item.name||'') : '';
   document.getElementById('rOrigName').value = item ? (item.origName||'') : '';
-  setPersonField(isTeam2(item), item ? (item.person||'') : '');
+  setPersonField(item ? teamOf(item) : defaultTeam(), item ? (item.person||'') : '');
   const rd = document.getElementById('rDays'); if(!rd.children.length) rd.innerHTML = dayChecksHtml();
   setDayChecks(item ? itemDays(item) : ['จันทร์']);
   document.getElementById('rMonthDates').value = item && item.monthDates ? monthDates(item).join(', ') : '';
@@ -152,7 +152,7 @@ async function saveNewRecurring(){
     days: readDayChecks(),
     monthDates: isMonthly ? mDates : undefined,
     person: document.getElementById('rPerson').value,
-    team: document.getElementById('rTeam2').checked ? 2 : undefined,
+    team: readTeamField('rTeam'),
     link: document.getElementById('rLink').value.trim(),
     gdrive: document.getElementById('rDrive').value.trim(),
   };
@@ -161,10 +161,11 @@ async function saveNewRecurring(){
     if(!item){ showToast('เรื่องนี้ถูกลบไปแล้ว'); closeModal('modalRecurring'); return; }
     if(data.person !== item.person && !(await resolveBacklogOnReassign(item, data.person))) return;   // ปิดกล่อง = ไม่บันทึก
     Object.assign(item, data); // เก็บ status, ตอนค้าง, ฯลฯ ไว้เหมือนเดิม
-    if(item.team === undefined) delete item.team;
+    setTeam(item, item.team);
     normalizeDays(item);
   } else {
     recurring.push({ id: uid('r'), ...data, chapter:'', status:'pending', pendingSinceDate:null, pendingEpisodes:[] });
+    setTeam(recurring[recurring.length-1], data.team);
     normalizeDays(recurring[recurring.length-1]);
     logActivity(`เพิ่มเรื่องประจำ "${data.name||data.code}"`);
     // ย้ายมาจากเรื่องเปิดใหม่: เอาตัวเดิมออก (ลงถังขยะ กู้ได้) จะได้ไม่มี 2 ที่

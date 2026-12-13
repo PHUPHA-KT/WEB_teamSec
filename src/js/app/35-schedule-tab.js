@@ -120,7 +120,7 @@ function openScheduleModal(id){
   document.getElementById('sDate').value = entry ? (entry.date||'') : '';
   document.getElementById('sFirstDate').value = entry ? (entry.firstDate||'') : '';
   document.getElementById('sTitle').value = entry ? (entry.title||'') : '';
-  document.getElementById('sPerson').value = entry ? (entry.person||'') : '';
+  fillPersonSelect('sPerson', entry ? (entry.person||'') : '');
   document.getElementById('sStatus').value = entry ? (entry.status||'planned') : 'planned';
   document.getElementById('sLink').value = entry ? (entry.link||'') : '';
   document.getElementById('sNote').value = entry ? (entry.note||'') : '';
