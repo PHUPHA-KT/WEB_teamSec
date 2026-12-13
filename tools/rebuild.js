@@ -2768,7 +2768,7 @@ step('ทีม2', 'function team2CalendarHtml(', () => {
   .cal-team2-bar small{ font-size:12.5px; font-weight:600; color:var(--ink-soft); margin-left:6px; }
   .team2-check{ margin-left:10px; font-weight:600; font-size:12.5px; color:var(--team2); cursor:pointer; white-space:nowrap; }
   .team2-check input{ vertical-align:middle; }`, 'css');
-}, { staging: true });
+});
 
 // ================= เว็บทดลอง: ข้อมูลแยก (key stg_) + แถบบอก =================
 // ขั้นนี้ไม่มีวันเข้าเว็บหลัก

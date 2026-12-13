@@ -131,6 +131,13 @@
   .cal-head-gray{ background:var(--gray); }
   .cal-unassigned{ grid-column:1/-1; }
   .cal-noowner-chip{ border-style:dashed; }
+  :root{ --team2:#0e7c86; }
+  .cal-head-team2{ background:var(--team2); }
+  .cal-team2-wrap{ margin-top:22px; }
+  .cal-team2-bar{ display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; font-size:17px; font-weight:800; color:var(--team2); }
+  .cal-team2-bar small{ font-size:12.5px; font-weight:600; color:var(--ink-soft); margin-left:6px; }
+  .team2-check{ margin-left:10px; font-weight:600; font-size:12.5px; color:var(--team2); cursor:pointer; white-space:nowrap; }
+  .team2-check input{ vertical-align:middle; }
   .cal-blue{ background:var(--blue-bg); }
   .cal-green{ background:var(--green-bg); }
   .cal-purple{ background:var(--purple-bg); }
@@ -598,7 +605,7 @@
     <div class="field"><label>รหัสเรื่อง (เช่น 4-9)</label><input id="rCode" type="text" placeholder="ไม่บังคับ"></div>
     <div class="field"><label>ชื่อแปล (ไทย)</label><input id="rName" type="text" placeholder="ชื่อเรื่องภาษาไทย"></div>
     <div class="field"><label>ชื่อต้นฉบับ</label><input id="rOrigName" type="text" placeholder="เกาหลี / ญี่ปุ่น / อังกฤษ"></div>
-    <div class="field"><label>คนทำ</label>
+    <div class="field"><label>คนทำ <span class="team2-check"><input type="checkbox" id="rTeam2" onchange="setPersonField(this.checked, '')"> 🏷 ทีม2</span></label>
       <select id="rPerson"><option value="">— ยังไม่ระบุ —</option><option value="เหนือ">เหนือ</option><option value="บิ๊ก">บิ๊ก</option><option value="ยูตะ">ยูตะ</option><option value="น๊อต">น๊อต</option></select>
     </div>
     <div class="field"><label>วัน</label>
@@ -1607,7 +1614,7 @@ let missedOpen = false;
 function missedRows(){
   const rows = [];
   recurring.forEach(item=>{
-    if(isEffectivelyDropped(item) || isPaused(item)) return;
+    if(isEffectivelyDropped(item) || isPaused(item) || isTeam2(item)) return;
     if(personFilter !== 'ทั้งหมด' && !isPersonInvolved(item, personFilter)) return;
     itemDays(item).forEach(day=>{
       if((day === MONTH_DAY ? dateOccPassed(item) : dayHasPassed(day)) && dayStatus(item, day) === 'pending') rows.push({ item, day });
@@ -2470,6 +2477,77 @@ function renderNewHistory(){
   </tbody></table></div>`;
 }
 
+// ===== ทีม2 =====
+// เรื่องที่ติด tag ทีม2 (item.team === 2) แยกจากทีมหลัก 4 คน: ไม่นับในการ์ดคน/สถิติ/งานค้าง/งานของฉัน
+// สมาชิกทีม2 เก็บใน team2_members [{id, name}] (ก้อน appdata) — แก้ได้จากปุ่ม ⚙️ ในหน้าปฏิทิน
+function isTeam2(item){ return !!item && item.team === 2; }
+function team2Names(){ return (team2Members || []).map(m=>m && m.name).filter(Boolean); }
+
+// ช่อง "คนทำ" ในหน้าแก้ไขเรื่อง: ติ๊ก ทีม2 = รายชื่อทีม2 / ไม่ติ๊ก = 4 คนทีมหลัก
+function setPersonField(team2, value){
+  const cb = document.getElementById('rTeam2');
+  const sel = document.getElementById('rPerson');
+  if(!cb || !sel) return;
+  cb.checked = !!team2;
+  const names = team2 ? team2Names() : PEOPLE.slice();
+  if(value && !names.includes(value)) names.push(value);   // ชื่อเดิมที่ไม่อยู่ในรายชื่อแล้ว ยังเลือกค้างไว้ได้
+  sel.innerHTML = `<option value="">— ยังไม่ระบุ —</option>` + names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  sel.value = value || '';
+}
+
+async function editTeam2Members(){
+  const cur = team2Names();
+  const txt = await uiPrompt('ชื่อสมาชิกทีม2 คั่นด้วย , (เช่น เอ, บี, ซี) · ลบชื่อออก = เรื่องของคนนั้นไปอยู่ "ยังไม่ระบุคน" ของทีม2', { value: cur.join(', '), placeholder: 'เอ, บี, ซี' });
+  if(txt === null) return;
+  const names = [];
+  String(txt).split(/[,\n]/).map(s=>s.trim()).filter(Boolean).forEach(n=>{ if(!names.includes(n)) names.push(n); });
+  const clash = names.filter(n=>PEOPLE.includes(n));
+  if(clash.length){ showToast('ชื่อซ้ำกับทีมหลัก: ' + clash.join(', ')); return; }
+  const byName = new Map((team2Members || []).map(m=>[m.name, m]));
+  team2Members = names.map(n=>byName.get(n) || { id: uid('t2'), name: n });
+  const added = names.filter(n=>!cur.includes(n)), removed = cur.filter(n=>!names.includes(n));
+  if(added.length || removed.length){
+    logActivity('สมาชิกทีม2' + (added.length ? ' +' + added.join(', +') : '') + (removed.length ? ' −' + removed.join(', −') : ''));
+  }
+  renderTab();
+  await persistData(false);
+}
+
+// การ์ดชิปของปฏิทิน (แบบเดียวกับทีมหลัก)
+function team2ChipHtml(r, d){
+  const eps = pendingEpCount(r);
+  const tags = (isMultiDay(r) ? `<span class="cal-chip-tag">×${itemDays(r).length}/สัปดาห์</span>` : '')
+    + (isDateType(r) ? `<span class="cal-chip-tag">📅 ${esc(monthDates(r).join('·'))}</span>` : '');
+  return `<span class="cal-chip${isMultiDay(r) ? ' cal-multi' : ''}${isDateType(r) ? ' cal-monthly' : ''}" data-id="${r.id}" data-from="${esc(d)}" title="ลากหรือคลิกเพื่อย้ายวัน/ย้ายคน · ดับเบิลคลิกเพื่อแก้ไข">${isPaused(r) ? '⏸ ' : ''}${esc((r.code ? r.code + '-' : '') + displayName(r))}${tags}${eps ? ` <span class="cal-chip-eps">(ค้าง ${eps})</span>` : ''}</span>`;
+}
+// ตารางทีม2 ใต้ตารางทีมหลัก (อยู่นอก #calCapture -> ไม่ติดในรูปที่บันทึก)
+function team2CalendarHtml(active){
+  const names = team2Names();
+  const list = active.filter(isTeam2);
+  const noOwner = list.filter(r=>!names.includes(r.person));
+  const cols = [...names, ...(noOwner.length ? [''] : [])];
+  const cards = cols.map(person=>{
+    const mine = person ? list.filter(r=>r.person === person) : noOwner;
+    return `<div class="cal-card cal-team2${person ? '' : ' cal-unassigned'}">
+      <div class="cal-head cal-head-team2">${person ? esc(person) : '❔ ยังไม่ระบุคนทำ'} <span style="opacity:.85;font-weight:700;">(${mine.length} เรื่อง · ${weekEpTotal(mine)} ตอน/สัปดาห์)</span></div>
+      <table class="cal-table"><tbody>
+        ${CAL_DAYS.map(d=>{
+          const items = mine.filter(r=>itemDays(r).includes(d));
+          return `<tr>
+            <td class="cal-day">${CAL_DAY_LABEL[d]}</td>
+            <td class="cal-items ${items.length ? '' : 'cal-empty'}" ${person ? `data-person="${esc(person)}"` : ''} data-day="${esc(d)}">${items.map(r=>team2ChipHtml(r, d)).join('') || '-'}</td>
+          </tr>`;
+        }).join('')}
+      </tbody></table>
+    </div>`;
+  }).join('');
+  return `<div class="cal-team2-wrap">
+    <div class="cal-team2-bar"><span>🏷 ทีม2 <small>${list.length} เรื่อง · ไม่นับรวมกับทีมหลัก</small></span>
+      <button type="button" class="btn btn-ghost" onclick="editTeam2Members()">⚙️ สมาชิกทีม2</button></div>
+    ${cols.length ? `<div class="cal-grid">${cards}</div>` : `<div class="empty-state">ยังไม่มีสมาชิกทีม2 — กด ⚙️ สมาชิกทีม2 เพื่อเพิ่มชื่อ</div>`}
+  </div>`;
+}
+
 function pendingEpCount(item){
   return (item.pendingEpisodes && item.pendingEpisodes.length) || 0;
 }
@@ -2568,6 +2646,7 @@ let dayLinksArchive = []; // คลังลิงก์โหลดย้อน
 let myPerson = '';       // "ฉันคือใคร" เก็บเฉพาะเครื่อง (ไม่แชร์)
 let autoTodayFilter = true;  // เปิดเว็บแล้วกรองมาที่วันนี้อัตโนมัติ (เก็บเฉพาะเครื่อง)
 let lastAutoDay = '';        // วันที่ระบบตั้งให้ล่าสุด (ใช้ตรวจว่าผู้ใช้เปลี่ยนวันเองหรือยัง)
+let team2Members = [];   // สมาชิกทีม2 [{id, name}]
 let newStoryHistory = [];   // ประวัติเรื่องเปิดใหม่ (ถาวร)
 let activity = [];       // ประวัติกิจกรรม (แชร์ทั้งทีม): [{id, who, text, at}]
 let activeTab = 'recurring';
@@ -2708,6 +2787,7 @@ async function loadAll(){
   dayLinksArchive = (app && Array.isArray(app.day_links_archive)) ? app.day_links_archive : [];
   activity        = (app && Array.isArray(app.activity))          ? app.activity : [];
   newStoryHistory = (app && Array.isArray(app.new_story_history)) ? app.new_story_history : [];
+  team2Members    = (app && Array.isArray(app.team2_members))     ? app.team2_members : [];
 
   let needSave = false;
   if(!recurring){ recurring = SEED_RECURRING; needSave = true; }
@@ -2864,7 +2944,7 @@ function mergeById(baseArr, oursArr, theirsArr){
 // เซฟแบบรวมข้อมูลก่อน กันงานของคนอื่นที่แก้พร้อมกันหาย
 // ===== ระบบเก็บข้อมูลรวมก้อนเดียว (ลดจำนวนคำสั่ง storage เพื่อกัน rate limit) =====
 // เก็บทุก collection ไว้ใน key เดียว 'appdata' — ทุกการเซฟ = อ่าน 1 + เขียน 1
-const DATA_KEYS = ['recurring_stories','new_stories','expenses','schedule_entries','trash','day_links','day_links_archive','activity','new_story_history'];
+const DATA_KEYS = ['recurring_stories','new_stories','expenses','schedule_entries','trash','day_links','day_links_archive','activity','new_story_history','team2_members'];
 function getColl(k){
   switch(k){
     case 'recurring_stories': return recurring;
@@ -2876,6 +2956,7 @@ function getColl(k){
     case 'day_links_archive': return dayLinksArchive;
     case 'activity': return activity;
     case 'new_story_history': return newStoryHistory;
+    case 'team2_members': return team2Members;
   }
 }
 // แทนรายการด้วยค่าใหม่ แต่รายการที่มีอยู่แล้ว (id/trashId เดียวกัน) ใช้ object เดิมแล้วอัปเดตค่าในตัว
@@ -2905,6 +2986,7 @@ function setColl(k, v){
     case 'day_links_archive': dayLinksArchive = v; break;
     case 'activity': activity = v; break;
     case 'new_story_history': newStoryHistory = v; break;
+    case 'team2_members': team2Members = v; break;
   }
 }
 // อ่านข้อมูลรวมทั้งก้อน (1 คำสั่ง) — ถ้ายังไม่มี 'appdata' ให้ย้ายจาก key เก่า (migration)
@@ -3186,6 +3268,7 @@ function snapshotAll(){
   lastSeen['day_links_archive'] = JSON.stringify(dayLinksArchive);
   lastSeen['activity'] = JSON.stringify(activity);
   lastSeen['new_story_history'] = JSON.stringify(newStoryHistory);
+  lastSeen['team2_members'] = JSON.stringify(team2Members);
 }
 
 // true ถ้ากำลังมีอะไรที่ไม่ควรถูกรบกวนด้วยการวาดใหม่ (พิมพ์ค้นหาอยู่ / เปิดหน้าต่างแก้ไขอยู่)
@@ -3361,7 +3444,8 @@ function exportData(auto){
       schedule_entries: scheduleEntries,
       day_links: dayLinks,
       day_links_archive: dayLinksArchive,
-      new_story_history: newStoryHistory
+      new_story_history: newStoryHistory,
+      team2_members: team2Members
     }
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
@@ -3421,6 +3505,7 @@ async function importData(event){
   if(Array.isArray(d.day_links)) dayLinks = d.day_links;
   if(Array.isArray(d.day_links_archive)) dayLinksArchive = d.day_links_archive;
   if(Array.isArray(d.new_story_history)) newStoryHistory = d.new_story_history;
+  if(Array.isArray(d.team2_members)) team2Members = d.team2_members;
 
   // กู้คืน = เขียนทับทั้งหมดแบบตรงไปตรงมา (ข้าม merge เพราะผู้ใช้ตั้งใจแทนที่ทั้งชุด)
   // ถังขยะ/ประวัติเดิมคงไว้ (ไฟล์สำรองไม่รวมพวกนี้) แล้วเขียน appdata ก้อนเดียว
@@ -3435,6 +3520,7 @@ async function importData(event){
       day_links_archive: dayLinksArchive || [],
       activity: activity || [],
       new_story_history: newStoryHistory || [],
+      team2_members: team2Members || [],
     };
     const s = JSON.stringify(full);
     await window.storage.set('appdata', s, true);
@@ -3469,7 +3555,7 @@ function closeModal(id){
 }
 
 function renderStats(){
-  const active = recurring.filter(r=>!isEffectivelyDropped(r));
+  const active = recurring.filter(r=>!isEffectivelyDropped(r) && !isTeam2(r));
   const total = active.length;
   const doneToday = active.reduce((n,r)=> n + itemDays(r).filter(d=>dayStatus(r,d)==='done').length, 0);
   const storiesOverdue = active.filter(r=>pendingEpCount(r)>0).length;
@@ -3639,22 +3725,23 @@ function renderRecurring(){
   PEOPLE.concat(['']).forEach(p=>groups[p]=[]);
   recurring.forEach(item=>{
     if(!matchesFilters(item)) return;
-    const key = PEOPLE.includes(item.person) ? item.person : '';
-    groups[key].push(item);
+    const key = isTeam2(item) ? 'T2:' + (team2Names().includes(item.person) ? item.person : '') : (PEOPLE.includes(item.person) ? item.person : '');
+    (groups[key] = groups[key] || []).push(item);
   });
 
-  const order = [...PEOPLE, ''];
+  const order = [...PEOPLE, '', ...team2Names().map(n=>'T2:' + n), 'T2:'];
   let any = false;
   order.forEach(person=>{
-    const items = groups[person];
+    const items = groups[person] || [];
     if(!items.length) return;
     any = true;
     // เรื่องหลายวัน = หลายแถว (แถวละวัน สถานะแยกกัน) — ถ้ากรองวันอยู่ โชว์เฉพาะวันนั้น
     const rows = [];
     items.forEach(it=>itemDays(it).filter(d=>dayFilter==='ทั้งหมด' || d===dayFilter || (d===MONTH_DAY && dayFilter===todayThaiDay() && isDateToday(it))).forEach(d=>rows.push({ item: it, rowDay: d })));
     rows.sort((a,b)=> DAY_ORDER.indexOf(a.rowDay) - DAY_ORDER.indexOf(b.rowDay));
-    const color = person ? PERSON_COLOR[person] : 'gray';
-    const label = person || 'ยังไม่ระบุคนทำ';
+    const t2 = person.startsWith('T2:');
+    const color = t2 ? 'team2' : (person ? PERSON_COLOR[person] : 'gray');
+    const label = t2 ? '🏷 ทีม2 · ' + esc(person.slice(3) || 'ยังไม่ระบุคนทำ') : (person || 'ยังไม่ระบุคนทำ');
     html += `<div class="person-section">
       <div class="person-head" style="background:var(--${color})">
         <span>${label}</span><small>${items.length} เรื่อง · ${weekEpTotal(items)} ตอน/สัปดาห์</small>
@@ -4224,7 +4311,7 @@ function openRecurringModal(id){
   document.getElementById('rCode').value = item ? (item.code||'') : '';
   document.getElementById('rName').value = item ? (item.name||'') : '';
   document.getElementById('rOrigName').value = item ? (item.origName||'') : '';
-  document.getElementById('rPerson').value = item ? (item.person||'') : '';
+  setPersonField(isTeam2(item), item ? (item.person||'') : '');
   const rd = document.getElementById('rDays'); if(!rd.children.length) rd.innerHTML = dayChecksHtml();
   setDayChecks(item ? itemDays(item) : ['จันทร์']);
   document.getElementById('rMonthDates').value = item && item.monthDates ? monthDates(item).join(', ') : '';
@@ -4253,6 +4340,7 @@ async function saveNewRecurring(){
     days: readDayChecks(),
     monthDates: isMonthly ? mDates : undefined,
     person: document.getElementById('rPerson').value,
+    team: document.getElementById('rTeam2').checked ? 2 : undefined,
     link: document.getElementById('rLink').value.trim(),
     gdrive: document.getElementById('rDrive').value.trim(),
   };
@@ -4261,6 +4349,7 @@ async function saveNewRecurring(){
     if(!item){ showToast('เรื่องนี้ถูกลบไปแล้ว'); closeModal('modalRecurring'); return; }
     if(data.person !== item.person && !(await resolveBacklogOnReassign(item, data.person))) return;   // ปิดกล่อง = ไม่บันทึก
     Object.assign(item, data); // เก็บ status, ตอนค้าง, ฯลฯ ไว้เหมือนเดิม
+    if(item.team === undefined) delete item.team;
     normalizeDays(item);
   } else {
     recurring.push({ id: uid('r'), ...data, chapter:'', status:'pending', pendingSinceDate:null, pendingEpisodes:[] });
@@ -5133,7 +5222,7 @@ function calNewTrayHtml(){
   const hasCode = n => { const p = String(n.code || '').trim().split('-'); return p.length >= 2 && isDigits(p[0]) && isDigits(p[1]); };
   const list = newStories.filter(n=>!promotedTarget(n) && !inRecurring(n) && !ended(n) && hasCode(n));
   // งานประจำที่ยังไม่ระบุคนทำ (ไม่ใช่รหัส 0-) — ลากไปวางช่องคน × วันเพื่อให้คนทำ
-  const noOwner = recurring.filter(r=>!PEOPLE.includes(r.person) && !isEffectivelyDropped(r) && !String(r.code || '').trim().startsWith('0-'));
+  const noOwner = recurring.filter(r=>!PEOPLE.includes(r.person) && !isTeam2(r) && !isEffectivelyDropped(r) && !String(r.code || '').trim().startsWith('0-'));
   if(!list.length && !noOwner.length) return '';
   return `<div class="cal-tray">
     <div class="cal-tray-head">🆕 เรื่องเปิดใหม่${noOwner.length ? ' · ❔ ยังไม่ระบุคนทำ' : ''} <small>ลากไปวางช่องคน × วัน เพื่อย้ายเข้างานประจำ · ดับเบิลคลิกเพื่อแก้</small></div>
@@ -5146,7 +5235,7 @@ function placeNewStory(newId, person, day){
   const n = newStories.find(x=>x.id===newId);
   if(!n) return;
   promoteNewToRecurring(newId);
-  document.getElementById('rPerson').value = person;
+  setPersonField(!PEOPLE.includes(person) && team2Names().includes(person), person);
   setDayChecks([day]);
   syncMonthDatesField();
   document.getElementById('recurringModalTitle').textContent = 'ย้ายเข้างานประจำ — ' + person + ' · ' + (CAL_DAY_LABEL[day] || day);
@@ -5158,7 +5247,7 @@ function renderCalendar(){
   const active = recurring.filter(r=>!isEffectivelyDropped(r));
 
   let html = `<div class="cal-grid">`;
-  const unassigned = active.filter(r=>!PEOPLE.includes(r.person) && String(r.code || '').trim().startsWith('0-'));
+  const unassigned = active.filter(r=>!PEOPLE.includes(r.person) && !isTeam2(r) && String(r.code || '').trim().startsWith('0-'));
   [...PEOPLE, ...(unassigned.length ? [''] : [])].forEach(person=>{
     const mine = person ? active.filter(r=>r.person===person) : unassigned;
     const color = person ? PERSON_COLOR[person] : 'gray';
@@ -5190,7 +5279,8 @@ function renderCalendar(){
     </div>
     <div class="cal-legend"><span class="cal-chip cal-multi">เรื่อง<span class="cal-chip-tag">×3/สัปดาห์</span></span> ลงหลายวันต่อสัปดาห์ <span class="cal-chip cal-monthly">เรื่อง<span class="cal-chip-tag">📅 8·18·28</span></span> ลงตามวันที่ของเดือน</div>
     ${calNewTrayHtml()}
-    <div id="calCapture">${html}</div>`;
+    <div id="calCapture">${html}</div>
+    ${team2CalendarHtml(active)}`;
   bindCalendarDrag(container);
 }
 
@@ -5225,6 +5315,7 @@ async function moveCalendarItem(id, person, day, fromDay){
   // ย้ายคนทั้งที่มีตอนค้าง -> ถามว่าหนี้เก่าให้ใครเคลียร์ (ปิดกล่อง = ยกเลิกการย้าย)
   if(person !== item.person && !(await resolveBacklogOnReassign(item, person))){ renderCalendar(); return; }
   item.person = person;
+  if(PEOPLE.includes(person)) delete item.team; else if(team2Names().includes(person)) item.team = 2;
   if(collapse){
     item.days = [day];
     normalizeDays(item);
