@@ -331,7 +331,7 @@ function lgSettingsHtml(C){
   const inp = (id, f, v, type, extra)=>`<input type="${type || 'text'}" ${type === 'number' ? 'step="any"' : ''} class="lg-input ${type === 'number' ? 'lg-in' : ''}" value="${esc(v == null ? '' : v)}" onchange="lgSetField('${id}','${f}',this.value,${type === 'number'})" ${extra || ''}>`;
   const del = id => `<td><button class="btn btn-ghost lg-x" onclick="lgDelete('${id}')" title="ลบ">✕</button></td>`;
   const cfg = lgCfg();
-  return `<div class="lg-cols lg-cols2">
+  return `<div class="lg-cols lg-cols1">
     <div>
       <h3 class="lg-h">สมาชิกที่หาร (${C.members.length} คน = คนละ ${Math.round(1000 / C.n) / 10}%)</h3>
       <div class="table-wrap"><table class="data-table lg-left1"><thead><tr><th>ชื่อ</th><th>ยอดยกมา ณ เริ่มระบบ</th><th></th></tr></thead>

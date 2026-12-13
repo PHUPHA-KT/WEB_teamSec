@@ -157,9 +157,10 @@
   .inc-month{ padding:8px 10px; border-radius:9px; border:1px solid var(--line); background:var(--fill); color:var(--ink); }
   .inc-card-on{ border-color:var(--team2); }
   /* บัญชีทีม */
-  .lg-cols{ display:grid; grid-template-columns:repeat(3,1fr); gap:12px; align-items:start; }
-  .lg-cols2{ grid-template-columns:3fr 2fr; }
-  @media(max-width:900px){ .lg-cols, .lg-cols2{ grid-template-columns:1fr; } }
+  .lg-cols{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; align-items:start; }
+  .lg-cols2{ grid-template-columns:minmax(0,3fr) minmax(0,2fr); }
+  .lg-cols1{ grid-template-columns:minmax(0,1fr); gap:0; }
+  @media(max-width:900px){ .lg-cols, .lg-cols2{ grid-template-columns:minmax(0,1fr); } }
   .lg-cols .data-table{ min-width:0; }
   .lg-h{ font-size:14px; margin:18px 0 8px; color:var(--ink); }
   .lg-table td, .lg-table th{ font-size:13px; }
