@@ -1,6 +1,6 @@
 // ===== ระบบเก็บข้อมูลรวมก้อนเดียว (ลดจำนวนคำสั่ง storage เพื่อกัน rate limit) =====
 // เก็บทุก collection ไว้ใน key เดียว 'appdata' — ทุกการเซฟ = อ่าน 1 + เขียน 1
-const DATA_KEYS = ['recurring_stories','new_stories','expenses','schedule_entries','trash','day_links','day_links_archive','activity','new_story_history','team2_members','teams','coin_usage','income'];
+const DATA_KEYS = ['recurring_stories','new_stories','expenses','schedule_entries','trash','day_links','day_links_archive','activity','new_story_history','team2_members','teams','coin_usage','income','ledger'];
 function getColl(k){
   switch(k){
     case 'recurring_stories': return recurring;
@@ -16,6 +16,7 @@ function getColl(k){
     case 'teams': return teams;
     case 'coin_usage': return coinUsage;
     case 'income': return income;
+    case 'ledger': return ledger;
   }
 }
 // แทนรายการด้วยค่าใหม่ แต่รายการที่มีอยู่แล้ว (id/trashId เดียวกัน) ใช้ object เดิมแล้วอัปเดตค่าในตัว
@@ -49,6 +50,7 @@ function setColl(k, v){
     case 'teams': teams = v; break;
     case 'coin_usage': coinUsage = v; break;
     case 'income': income = v; break;
+    case 'ledger': ledger = v; break;
   }
 }
 // อ่านข้อมูลรวมทั้งก้อน (1 คำสั่ง) — ถ้ายังไม่มี 'appdata' ให้ย้ายจาก key เก่า (migration)
@@ -131,6 +133,7 @@ function renderTab(){
   else if(activeTab==='expenses') renderExpenses();
   else if(activeTab==='all') renderAllStories();
   else if(activeTab==='income') renderIncome();
+  else if(activeTab==='ledger') renderLedger();
   else renderSchedule();
 }
 async function persistDataNow(toast){

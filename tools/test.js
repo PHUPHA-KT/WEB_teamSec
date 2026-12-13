@@ -45,11 +45,11 @@ function load(file){
   const html = fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r\n/g, '\n');
   const fns = ['mergeById','mergeField','isPlainObj','mergeItemFields','itemDays','isMultiDay','normalizeDays',
     'epKey','sortEpisodes','parseEpisodeInput','weekEpCount','weekEpTotal','codeSerial','sourceInfo','pruneTrash','resetNonPendingToPending','dayStatus','setDayStatus',
-    'isDateType','monthDates','parseMonthDates','ymdOf','effDateOnly','effectiveNow','currentOccurrence','nextOccurrence','isDateToday','dateOccPassed','computeSplit','splitOrderFrom','isPaused','addDaysYmd','teamOf','setTeam','teamById','splitConf'];
-  const code = [constLine(html,'DAY_ORDER'), constLine(html,'WEEKDAY_ONLY'), constLine(html,'TRASH_MAX'), constLine(html,'TRASH_KEEP_DAYS'), constLine(html,'MONTH_DAY'), constLine(html,'DAY_ROLLOVER_HOUR'), constLine(html,'SPLIT_LAST'), constLine(html,'SPLIT_ROTATE')]
+    'isDateType','monthDates','parseMonthDates','ymdOf','effDateOnly','effectiveNow','currentOccurrence','nextOccurrence','isDateToday','dateOccPassed','computeSplit','splitOrderFrom','isPaused','addDaysYmd','teamOf','setTeam','teamById','splitConf','shiftMonth','lgKind','lgSorted','lgCfg','lgRoundOf','lgCompute','lgPrev','lgBal','lgImportPlan'];
+  const code = [constLine(html,'DAY_ORDER'), constLine(html,'WEEKDAY_ONLY'), constLine(html,'TRASH_MAX'), constLine(html,'TRASH_KEEP_DAYS'), constLine(html,'MONTH_DAY'), constLine(html,'DAY_ROLLOVER_HOUR'), constLine(html,'SPLIT_LAST'), constLine(html,'SPLIT_ROTATE'), constLine(html,'LG_BASE')]
     .concat(fns.map(n => extract(html, n) || '')).join('\n');
   const SOURCE = /const SOURCE_ABBR = \{[\s\S]*?\n\};/.exec(html);
-  const ctx = { trash: [], esc: s => s, URL };
+  const ctx = { trash: [], ledger: [], esc: s => s, URL };
   vm.createContext(ctx);
   vm.runInContext((SOURCE ? SOURCE[0].replace('const ', 'var ') : '') + '\n' + code + '\nthis.__fns = {' + fns.filter(n => extract(html, n)).join(',') + '};', ctx);
   return { html, ctx, F: ctx.__fns };
@@ -152,6 +152,36 @@ function suite(file, staging){
   }
   if(F.codeSerial) eq(['7-18-51-x','18-27','5-11-1','งาน 46 ตอน'].map(F.codeSerial), [51,27,null,null], 'codeSerial');
   if(F.sourceInfo) eq([F.sourceInfo('https://www.lezhin.com/x').abbr, F.sourceInfo('https://a.co.kr/').abbr, F.sourceInfo('bad')], ['LZ','a',null], 'sourceInfo');
+
+  // บัญชีทีม: รอบตัดวันที่ 25 · รายได้ = ส่วนต่างยอดสะสม × สัดส่วน · หารทุกคน · คนออกก่อนได้คืนเต็ม
+  if(F.lgCompute){
+    const near = (a, b) => Math.abs(a - b) < 1e-6;
+    eq(['2026-11-25','2026-11-26','2026-12-31','2026-12-01'].map(F.lgRoundOf), ['2026-11','2026-12','2027-01','2026-12'], 'ledger: รอบของวันที่');
+    ctx.ledger = [
+      { id:'c', kind:'cfg', start:'2026-11' },
+      { id:'m1', kind:'member', name:'ก', opening:-100, order:0 }, { id:'m2', kind:'member', name:'ข', opening:0, order:1 },
+      { id:'s1', kind:'site', key:'RR', name:'ReadRealm (RR)', rate:0.5, order:0 }, { id:'s2', kind:'site', key:'DT', name:'Ducktoon', rate:1, total:true, order:1 },
+      { id:'st', kind:'story', name:'เรื่อง A' },
+      { id:'b0', kind:'bal', month:'0000-00', site:'RR', story:'st', amount:1000 },
+      { id:'b2', kind:'bal', month:'2026-12', site:'RR', story:'st', amount:3000 },     // ข้ามรอบ 11 -> ส่วนต่างทั้งหมดมาลงรอบ 12
+      { id:'b3', kind:'bal', month:'0000-00', site:'DT', story:'', amount:500 },
+      { id:'b4', kind:'bal', month:'2026-11', site:'DT', story:'', amount:700 },
+      { id:'x1', kind:'exp', date:'2026-11-26', type:'ค่าโฆษณา Facebook', amount:300, payer:'' },   // 26 พ.ย. = รอบ 12
+      { id:'x2', kind:'exp', date:'2026-12-10', type:'ค่าตอน', amount:100, payer:'m1' },
+      { id:'f1', kind:'fixed', name:'เซิร์ฟ', amount:50, from:'2026-12', to:'' },
+      { id:'p1', kind:'pay', date:'2026-12-12', member:'m2', amount:40 },
+    ];
+    const C = F.lgCompute('2026-12'), r11 = C.R['2026-11'], r12 = C.R['2026-12'];
+    eq(C.rounds, ['2026-11','2026-12'], 'ledger: รายการรอบ');
+    ok(near(r11.income, 200) && r11.missing.length === 1 && near(r11.net, 200) && near(r11.share, 100), 'ledger: รอบ 11 (Ducktoon 200 · RR ยังไม่กรอก)');
+    ok(near(r12.income, 1000) && near(r12.sites.RR, 1000) && near(r12.stories.st.RR, 1000), 'ledger: รอบ 12 รายได้ = (3000−1000)×0.5');
+    ok(near(r12.exp['ค่าโฆษณา Facebook'], 300) && near(r12.fixed, 50) && near(r12.expTotal, 450) && near(r12.net, 550) && near(r12.share, 275), 'ledger: รอบ 12 ค่าใช้จ่าย + Fixed + หาร 2');
+    ok(near(C.people[0].balance, -100 + 375 + 100) && near(C.people[1].balance, 375 - 40), 'ledger: คงเหลือ = ยกมา + ส่วนแบ่ง + คืนที่ออกก่อน − โอนแล้ว');
+    ok(near(F.lgPrev('RR','st','2026-12'), 1000) && F.lgBal('RR','st','2026-11') === null, 'ledger: ยอดรอบก่อนข้ามรอบที่ไม่ได้กรอก');
+    const plan = F.lgImportPlan([['x'], ['เรื่อง','RR','ducktoon','ได้รอบนี้ RR'], ['(ยอดรวมเว็บ DT)','',900,''], ['เรื่อง A','3,500.50','',5], ['เรื่อง B','','','']], C.sites);
+    eq(plan, [{ site:'DT', name:'', amount:900 }, { site:'RR', name:'เรื่อง A', amount:3500.5 }], 'ledger: อ่านไฟล์นำเข้ายอด');
+    ctx.ledger = [];
+  }
 
   // ---- โครงสร้างที่ต้องไม่ถอยกลับ (เช็คจากโค้ด) ----
   const loadAll = extract(html, 'loadAll') || '';

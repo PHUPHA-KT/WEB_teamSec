@@ -285,6 +285,7 @@ let team2Members = [];   // ของเดิมก่อนมี teams (ใ�
 let teams = [];          // ทีมทั้งหมด (ดู ensureTeams)
 let viewTeam = 1;        // ทีมที่ดูอยู่ในเครื่องนี้ (0 = ทุกทีม)
 let coinUsage = [];      // การใช้เหรียญแยกทีม (ดู 38-coins.js)
+let ledger = [];         // บัญชีทีม (ดู 41-ledger.js)
 let income = [];         // รายได้รายเรื่องรายเดือน (ดู 39-income.js)
 let newStoryHistory = [];   // ประวัติเรื่องเปิดใหม่ (ถาวร)
 let activity = [];       // ประวัติกิจกรรม (แชร์ทั้งทีม): [{id, who, text, at}]

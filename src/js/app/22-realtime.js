@@ -17,12 +17,13 @@ function snapshotAll(){
   lastSeen['teams'] = JSON.stringify(teams);
   lastSeen['coin_usage'] = JSON.stringify(coinUsage);
   lastSeen['income'] = JSON.stringify(income);
+  lastSeen['ledger'] = JSON.stringify(ledger);
 }
 
 // true ถ้ากำลังมีอะไรที่ไม่ควรถูกรบกวนด้วยการวาดใหม่ (พิมพ์ค้นหาอยู่ / เปิดหน้าต่างแก้ไขอยู่)
 function isBusyEditing(){
   const ae = document.activeElement;
-  if(ae && (ae.id==='searchBox' || ae.id==='searchBox2' || ae.classList.contains('inc-input'))) return true;
+  if(ae && (ae.id==='searchBox' || ae.id==='searchBox2' || ae.classList.contains('inc-input') || ae.classList.contains('lg-input'))) return true;
   // เปิดหน้าต่างแก้ไขที่มีฟอร์มค้างอยู่ (เว้น modalHelp/modalBackup ที่ไม่กระทบข้อมูล)
   // (modalTrash/History/DayArchive เป็นหน้าดูอย่างเดียว วาดใหม่ได้เลย — pollOnce วาดให้)
   const editingModals = ['modalRecurring','modalNew','modalExpense','modalSchedule','modalEpisodes','modalConfirm','modalPrompt','modalTeams','modalSplit','modalCoinUse'];

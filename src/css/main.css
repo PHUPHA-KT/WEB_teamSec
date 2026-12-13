@@ -156,6 +156,29 @@
   .inc-team{ color:var(--team2); font-weight:700; }
   .inc-month{ padding:8px 10px; border-radius:9px; border:1px solid var(--line); background:var(--fill); color:var(--ink); }
   .inc-card-on{ border-color:var(--team2); }
+  /* บัญชีทีม */
+  .lg-cols{ display:grid; grid-template-columns:repeat(3,1fr); gap:12px; align-items:start; }
+  .lg-cols2{ grid-template-columns:3fr 2fr; }
+  @media(max-width:900px){ .lg-cols, .lg-cols2{ grid-template-columns:1fr; } }
+  .lg-cols .data-table{ min-width:0; }
+  .lg-h{ font-size:14px; margin:18px 0 8px; color:var(--ink); }
+  .lg-table td, .lg-table th{ font-size:13px; }
+  .lg-table td:nth-child(n+2), .lg-table th:nth-child(n+2){ text-align:right; white-space:nowrap; }
+  .lg-left1 td, .lg-left1 th, .lg-table.lg-left1 td:nth-child(2), .lg-table.lg-left2 td:nth-child(-n+3), .lg-table.lg-left2 th:nth-child(-n+3){ text-align:left; }
+  .lg-table tfoot th{ padding:10px 12px; border-top:2px solid var(--line); background:var(--surface-2); }
+  .lg-input{ padding:6px 8px; border-radius:8px; border:1px solid var(--line); background:var(--fill); color:var(--ink); font:inherit; font-size:13px; max-width:100%; }
+  .lg-in{ width:104px; text-align:right; }
+  .lg-in::placeholder{ color:var(--ink-soft); opacity:.55; }
+  .lg-bad{ border-color:#e0a53a; background:#fdf6e8; }
+  body.dark .lg-bad{ background:#2a2113; border-color:#5a4520; }
+  .lg-earn{ color:var(--ink-soft); font-size:12px; }
+  .lg-story{ white-space:normal !important; min-width:200px; max-width:320px; }
+  .lg-story span{ cursor:pointer; }
+  .lg-story span:hover{ text-decoration:underline; }
+  .lg-form{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:10px; }
+  .lg-total{ display:flex; align-items:center; gap:10px; margin:8px 0 12px; font-size:13.5px; }
+  .lg-mini td{ padding:0 6px; }
+  .lg-x{ padding:2px 8px; }
   .contrib-team{ align-self:center; font-size:12px; font-weight:700; color:var(--team2); }
   .cal-blue{ background:var(--blue-bg); }
   .cal-green{ background:var(--green-bg); }

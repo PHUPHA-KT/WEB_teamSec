@@ -76,6 +76,8 @@ const importable = JSON.stringify({
     team2_members: app.team2_members || [],
     ...(Array.isArray(app.teams) ? { teams: app.teams } : {}),
     ...(Array.isArray(app.coin_usage) ? { coin_usage: app.coin_usage } : {}),
+    ...(Array.isArray(app.income) ? { income: app.income } : {}),
+    ...(Array.isArray(app.ledger) ? { ledger: app.ledger } : {}),
   },
 }, null, 1);
 
