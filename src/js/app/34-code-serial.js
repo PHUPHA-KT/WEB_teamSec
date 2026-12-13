@@ -16,6 +16,7 @@ function codeSerialBarHtml(){
     ...scheduleEntries.map(e=>e.title),
     ...newStories.map(n=>n.code),
     ...recurring.map(r=>r.code),
+    ...(newStoryHistory || []).map(h=>h.code),   // เรื่องเปิดใหม่ที่ลบ/จบไปแล้ว — เลขนี้ใช้ไปแล้ว
   ];
   const rows = CODE_SERIES.map(series=>{
     const all = codes.map(c=>codeSerialOf(c, series)).filter(n=>n !== null);

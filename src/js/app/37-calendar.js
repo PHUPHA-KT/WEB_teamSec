@@ -30,13 +30,14 @@ function calNewTrayHtml(){
   // ไม่มีรหัสเรื่อง (ต้องขึ้นต้นด้วย ตัวเลข-ตัวเลข เช่น 18-28, 7-18-53) = งานอื่น/โน้ต ไม่ต้องลงปฏิทิน
   const isDigits = s => s !== '' && [...s].every(ch=>ch >= '0' && ch <= '9');
   const hasCode = n => { const p = String(n.code || '').trim().split('-'); return p.length >= 2 && isDigits(p[0]) && isDigits(p[1]); };
-  const list = newStories.filter(n=>inView(n) && !promotedTarget(n) && !inRecurring(n) && !ended(n) && hasCode(n));
+  // เรื่องเปิดใหม่ของทุกทีม (ยังไม่ลงตาราง) — ทีมไหนหยิบไปวางก็ได้ ทีมของเรื่องจะตามคนที่วาง
+  const list = newStories.filter(n=>!promotedTarget(n) && !inRecurring(n) && !ended(n) && hasCode(n));
   // งานประจำที่ยังไม่ระบุคนทำ (ไม่ใช่รหัส 0-) — ลากไปวางช่องคน × วันเพื่อให้คนทำ
   const noOwner = recurring.filter(r=>!PEOPLE.includes(r.person) && inView(r) && !isEffectivelyDropped(r) && !String(r.code || '').trim().startsWith('0-'));
   if(!list.length && !noOwner.length) return '';
   return `<div class="cal-tray">
     <div class="cal-tray-head">🆕 เรื่องเปิดใหม่${noOwner.length ? ' · ❔ ยังไม่ระบุคนทำ' : ''} <small>ลากไปวางช่องคน × วัน เพื่อย้ายเข้างานประจำ · ดับเบิลคลิกเพื่อแก้</small></div>
-    <div class="cal-tray-items">${list.map(n=>`<span class="cal-chip cal-new-chip" data-new="${n.id}" title="ลากไปวางช่องคน × วัน">${esc(n.code || '(ไม่มีรหัส)')}</span>`).join('')}${noOwner.map(r=>`<span class="cal-chip cal-noowner-chip" data-id="${r.id}" data-from="${esc(itemDays(r)[0] || '')}" title="ยังไม่ระบุคนทำ — ลากไปวางช่องคน × วัน · ดับเบิลคลิกเพื่อแก้">❔ ${esc((r.code ? r.code + '-' : '') + displayName(r))}</span>`).join('')}</div>
+    <div class="cal-tray-items">${list.map(n=>`<span class="cal-chip cal-new-chip" data-new="${n.id}" title="ลากไปวางช่องคน × วัน">${esc(n.code || '(ไม่มีรหัส)')}${multiTeam() && viewTeam && teamOf(n) !== viewTeam ? `<span class="cal-chip-tag">${esc(teamName(teamOf(n)))}</span>` : ''}</span>`).join('')}${noOwner.map(r=>`<span class="cal-chip cal-noowner-chip" data-id="${r.id}" data-from="${esc(itemDays(r)[0] || '')}" title="ยังไม่ระบุคนทำ — ลากไปวางช่องคน × วัน · ดับเบิลคลิกเพื่อแก้">❔ ${esc((r.code ? r.code + '-' : '') + displayName(r))}</span>`).join('')}</div>
   </div>`;
 }
 // วางเรื่องเปิดใหม่ลงช่อง -> เปิดหน้าต่างย้ายเข้างานประจำ กรอกคน+วันตามช่อง (เหลือใส่ชื่อแปลแล้วบันทึก)
