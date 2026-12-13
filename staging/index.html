@@ -1635,7 +1635,7 @@ function guessNextEp(item){
 // กด "มีซีใหม่" = เปิดหน้าแก้ไข ให้เลือกวันลงใหม่
 const ENDED_DAY = 'จบแล้ว';
 let endCheckOpen = false;
-function monthKeyOf(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+// monthKeyOf(วันที่) อยู่ที่ 28-day-links-activity.js (รับได้ทั้ง Date และ ISO string)
 function endCheckDue(item){
   if(isEffectivelyDropped(item) || !itemDays(item).includes(ENDED_DAY)) return false;
   if(String(item.code || '').trim().startsWith('0-')) return false;   // รหัส 0- = จบถาวร ไม่ต้องตรวจ

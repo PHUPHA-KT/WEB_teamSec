@@ -154,6 +154,10 @@ function suite(file, staging){
   ok(save.includes('setIfUnchanged(') && /attempt < 3/.test(save), 'A3: เซฟต้องเช็คเวอร์ชันและวนอ่านใหม่เมื่อชน (มีทางออกหลัง 3 รอบ)');
   // รับข้อมูลเครื่องอื่นต้องคงตัวรายการเดิม — ไม่งั้นการแก้ระหว่างกล่องเปิด (✎ ตอนล่าสุด ฯลฯ) หายเงียบ
   ok(!pollOnce.includes('setColl(k, remote[k])') && pollOnce.includes('applyCollKeepRefs(') && save.includes('applyCollKeepRefs('), 'poll/save ต้องอัปเดตรายการเดิมในที่ (applyCollKeepRefs)');
+  // ฟังก์ชันระดับบนชื่อซ้ำ = ตัวหลังทับตัวแรกเงียบๆ (เคยเจอ monthKeyOf ซ้ำ 2 ที่)
+  { const seen = new Set(), dup = new Set();
+    for(const m of html.matchAll(/^(?:async )?function ([A-Za-z0-9_$]+)\s*\(/gm)){ if(seen.has(m[1])) dup.add(m[1]); seen.add(m[1]); }
+    ok(!dup.size, 'ห้ามมีฟังก์ชันระดับบนชื่อซ้ำ: ' + [...dup].join(', ')); }
   if(staging) ok(html.includes("const STAGING_KEY_PREFIX = 'stg_'"), 'เว็บทดลองต้องใช้ key stg_');
   else ok(!html.includes('STAGING_KEY_PREFIX'), 'เว็บหลักต้องไม่มี key stg_');
 }
