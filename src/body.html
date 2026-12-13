@@ -1,0 +1,329 @@
+
+<header>
+  <div class="header-btns">
+    <button class="help-btn" onclick="toggleTheme()" id="themeBtn" title="สลับโหมดมืด/สว่าง">🌙 มืด</button>
+    <button class="help-btn" onclick="openHistory()" title="ประวัติกิจกรรม">🕘 ประวัติ</button>
+    <button class="help-btn" onclick="openTrash()" id="trashBtn" title="ถังขยะ">🗑️ ถังขยะ</button>
+    <button class="help-btn" onclick="openModal('modalBackup')" title="สำรอง/กู้คืนข้อมูล">💾 สำรองข้อมูล</button>
+    <button class="help-btn" onclick="openModal('modalHelp')" title="คู่มือการใช้งาน">❓ คู่มือ</button>
+  </div>
+  <h1>ระบบจัดการงานคัดเรื่อง</h1>
+  <p>งานประจำรายวัน + เรื่องเปิดใหม่ · แก้ไขที่นี่แล้วทุกคนเห็นตรงกัน</p>
+  <div class="stat-row" id="statRow"></div>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" data-tab="recurring">งานประจำ</button>
+  <button class="tab-btn" data-tab="calendar">ตารางปฏิทิน</button>
+  <button class="tab-btn" data-tab="newstories">เรื่องเปิดใหม่</button>
+  <button class="tab-btn" data-tab="expenses">ค่าใช้จ่าย</button>
+  <button class="tab-btn" data-tab="schedule">กำหนดการเปิดเรื่อง</button>
+  <button class="tab-btn" data-tab="all">ทุกเรื่อง</button>
+</div>
+
+<div id="pendingAlert" class="pending-alert" style="display:none;"></div>
+
+<main id="mainContent">
+  <div class="loading-wrap">กำลังโหลดข้อมูล…</div>
+</main>
+
+<div class="footnote">ข้อมูลถูกบันทึกและแชร์ให้ทุกคนที่เปิดหน้านี้เห็นตรงกันแบบเรียลไทม์</div>
+
+<!-- Modal: add recurring -->
+<div class="modal-backdrop" id="modalRecurring">
+  <div class="modal">
+    <h3 id="recurringModalTitle">เพิ่มเรื่องประจำ</h3>
+    <div class="field"><label>รหัสเรื่อง (เช่น 4-9)</label><input id="rCode" type="text" placeholder="ไม่บังคับ"></div>
+    <div class="field"><label>ชื่อแปล (ไทย)</label><input id="rName" type="text" placeholder="ชื่อเรื่องภาษาไทย"></div>
+    <div class="field"><label>ชื่อต้นฉบับ</label><input id="rOrigName" type="text" placeholder="เกาหลี / ญี่ปุ่น / อังกฤษ"></div>
+    <div class="field"><label>คนทำ <span class="team2-check"><input type="checkbox" id="rTeam2" onchange="setPersonField(this.checked, '')"> 🏷 ทีม2</span></label>
+      <select id="rPerson"><option value="">— ยังไม่ระบุ —</option><option value="เหนือ">เหนือ</option><option value="บิ๊ก">บิ๊ก</option><option value="ยูตะ">ยูตะ</option><option value="น๊อต">น๊อต</option></select>
+    </div>
+    <div class="field"><label>วัน</label>
+      <div id="rDays" class="day-checks"></div>
+      <div id="rMonthDatesWrap" style="display:none;margin-top:8px;"><input id="rMonthDates" type="text" placeholder="วันที่ของเดือน เช่น 8, 18, 28"></div>
+      <div style="font-size:11.5px;color:var(--ink-soft);margin-top:4px;">ติ๊กได้หลายวันถ้าเรื่องลงหลายวันต่อสัปดาห์ — แต่ละวันมีสถานะทำแล้ว/ยังไม่ทำแยกกัน</div>
+    </div>
+    <div class="field"><label>ลิงก์ต้นทาง (ไม่บังคับ)</label><input id="rLink" type="text" placeholder="https://"></div>
+    <div class="field"><label>ลิงก์ Google Drive (ไม่บังคับ)</label><input id="rDrive" type="text" placeholder="https://drive.google.com/..."></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modalRecurring')">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="saveNewRecurring()">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: add new story -->
+<div class="modal-backdrop" id="modalNew">
+  <div class="modal">
+    <h3 id="newModalTitle">เพิ่มเรื่องเปิดใหม่</h3>
+    <div class="field"><label>รหัส/ชื่อเรื่อง</label><input id="nCode" type="text" placeholder="เช่น 18-27 หรือ ชื่อเรื่อง"></div>
+    <div class="field"><label>ลิงก์ต้นทาง (ไม่บังคับ)</label><input id="nLink" type="text" placeholder="https://"></div>
+    <div class="field"><label>ลิงก์ Google Drive (ไม่บังคับ)</label><input id="nDrive" type="text" placeholder="https://drive.google.com/..."></div>
+    <div class="field"><label>วันที่ลง (ไม่บังคับ — ใช้ตอนย้ายเข้างานประจำ)</label>
+      <div id="nDays" class="day-checks"></div>
+      <div id="nMonthDatesWrap" style="display:none;margin-top:8px;"><input id="nMonthDates" type="text" placeholder="วันที่ของเดือน เช่น 8, 18, 28"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modalNew')">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="saveNewStory()">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: add expense -->
+<div class="modal-backdrop" id="modalExpense">
+  <div class="modal">
+    <h3 id="expenseModalTitle">เพิ่มค่าใช้จ่าย</h3>
+    <div class="field"><label>แพลตฟอร์ม</label>
+      <input id="xPlatform" type="text" list="platformList" placeholder="เช่น toptoon, Ridi, lezhin, Mrblue">
+      <datalist id="platformList">
+        <option value="toptoon"><option value="Ridi"><option value="lezhin"><option value="Mrblue">
+      </datalist>
+    </div>
+    <div class="field"><label>จำนวนเงิน (บาท)</label><input id="xAmount" type="number" placeholder="0"></div>
+    <div class="field"><label>วันที่ (ไม่บังคับ)</label><div class="date-row"><input id="xDate" type="date"><button type="button" class="btn btn-ghost date-today" onclick="setDateToday('xDate')">วันนี้</button></div></div>
+    <div class="field"><label>หมายเหตุ (ไม่บังคับ)</label><input id="xNote" type="text" placeholder="เช่น เติมพ้อยท์"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modalExpense')">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="saveExpense()">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: day-links archive -->
+<div class="modal-backdrop" id="modalDayArchive">
+  <div class="modal" style="max-width:460px;">
+    <h3>📚 คลังลิงก์โหลดย้อนหลัง</h3>
+    <p style="font-size:12.5px; color:var(--ink-soft); margin:0 0 10px;">ลิงก์โหลดรายวันของสัปดาห์ก่อนๆ ที่เก็บไว้ตอนกดล้าง เปิดดู/เข้าลิงก์ย้อนหลังได้ (แชร์ทั้งทีม) · กดที่หัวแต่ละชุดเพื่อกางดูลิงก์</p>
+    <div id="dayArchiveControls" style="display:flex; gap:8px; margin-bottom:10px;">
+      <input id="archSearch" type="text" placeholder="ค้นหา (วันที่/ลิงก์/ชื่อคน)..." oninput="renderDayLinksArchive()" style="flex:1; padding:8px 10px; border-radius:9px; border:1px solid var(--line); font-size:13px; background:var(--fill); color:var(--ink);">
+      <select id="archMonth" onchange="renderDayLinksArchive()" style="padding:8px 10px; border-radius:9px; border:1px solid var(--line); font-size:13px; background:var(--fill); color:var(--ink);"></select>
+    </div>
+    <div id="dayArchiveList" style="max-height:52vh; overflow:auto;"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modalDayArchive')" style="flex:1; justify-content:center;">ปิด</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: activity history -->
+<div class="modal-backdrop" id="modalHistory">
+  <div class="modal" style="max-width:460px;">
+    <h3>🕘 ประวัติกิจกรรม</h3>
+    <p style="font-size:12.5px; color:var(--ink-soft); margin:0 0 10px;">บันทึกล่าสุด (ใครทำอะไรเมื่อไหร่) เก็บย้อนหลัง 30 วัน · แชร์ทั้งทีม · ตั้งชื่อตัวเองที่ปุ่ม ⚙️ ในแท็บงานประจำ เพื่อให้บันทึกว่าเป็นคุณ</p>
+    <div id="historyList" style="max-height:50vh; overflow:auto;"></div>
+    <div class="modal-actions">
+      <button class="btn btn-danger-ghost" onclick="clearHistory()" style="flex:1; justify-content:center;">ล้างประวัติ</button>
+      <button class="btn btn-ghost" onclick="closeModal('modalHistory')" style="flex:1; justify-content:center;">ปิด</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: trash -->
+<div class="modal-backdrop" id="modalTrash">
+  <div class="modal" style="max-width:460px;">
+    <h3>🗑️ ถังขยะ</h3>
+    <p style="font-size:12.5px; color:var(--ink-soft); margin:0 0 10px;">รายการที่ลบจะมาอยู่ที่นี่ กู้คืนกลับที่เดิมได้ หรือลบถาวร (แชร์ทั้งทีม)</p>
+    <div id="trashList"></div>
+    <div class="modal-actions">
+      <button class="btn btn-danger-ghost" onclick="emptyTrash()" style="flex:1; justify-content:center;">ล้างถังขยะทั้งหมด</button>
+      <button class="btn btn-ghost" onclick="closeModal('modalTrash')" style="flex:1; justify-content:center;">ปิด</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: backup / restore -->
+<div class="modal-backdrop" id="modalBackup">
+  <div class="modal" style="max-width:440px;">
+    <h3>💾 สำรอง / กู้คืนข้อมูล</h3>
+    <div class="help-body">
+      <h4>ส่งออก (สำรองข้อมูล)</h4>
+      <p>ดาวน์โหลดข้อมูลทั้งหมด (งานประจำ, เรื่องเปิดใหม่, ค่าใช้จ่าย, กำหนดการ, ลิงก์โหลดรายวัน + คลังย้อนหลัง) เป็นไฟล์เดียว เก็บไว้กันข้อมูลหาย ควรทำเป็นระยะๆ</p>
+      <button class="btn btn-primary" onclick="exportData()" style="width:100%; justify-content:center; margin-top:6px;">⬇️ ดาวน์โหลดไฟล์สำรอง</button>
+
+      <div class="divider"></div>
+
+      <h4>นำเข้า (กู้คืนข้อมูล)</h4>
+      <p style="color:#c0392b;">⚠️ การนำเข้าจะ<b>เขียนทับข้อมูลปัจจุบันทั้งหมด</b> และทุกคนในทีมจะเห็นข้อมูลชุดที่นำเข้าแทน — ใช้เมื่อต้องการกู้คืนจากไฟล์สำรองเท่านั้น</p>
+      <input type="file" id="importFile" accept=".json,application/json" style="display:none;" onchange="importData(event)">
+      <button class="btn btn-ghost" onclick="document.getElementById('importFile').click()" style="width:100%; justify-content:center; margin-top:6px;">⬆️ เลือกไฟล์สำรองเพื่อกู้คืน</button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modalBackup')" style="flex:1; justify-content:center;">ปิด</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: help / user guide -->
+<div class="modal-backdrop" id="modalHelp">
+  <div class="modal" style="max-width:460px;">
+    <h3>📖 คู่มือการใช้งาน</h3>
+    <div class="help-body">
+      <p>ระบบจัดคิวงานคัดเรื่องของทีม — แชร์ข้อมูลร่วมกันทุกคน ใครแก้อะไรทุกคนเห็นเหมือนกัน <b>อัปเดตเองอัตโนมัติทุกไม่กี่วินาที</b> ไม่ต้องรีเฟรช · ถ้ากำลังพิมพ์/แก้อะไรอยู่ ระบบรอให้เสร็จก่อนค่อยอัปเดต · หลายคนแก้คนละเรื่องพร้อมกันได้ ระบบรวมให้ไม่ทับกัน</p>
+
+      <h4 style="color:var(--blue);">🚀 เริ่มใช้ครั้งแรก</h4>
+      <p>กด <b>⚙️</b> ในแท็บงานประจำ ตั้งว่า "ฉันคือใคร" (เหนือ/บิ๊ก/ยูตะ/น๊อต) — จำเฉพาะเครื่องคุณ ใช้สำหรับปุ่ม ⭐ งานของฉัน และบันทึกประวัติว่าเป็นคุณ</p>
+
+      <div class="divider"></div>
+      <p style="font-weight:800;font-size:14px;color:var(--ink);">📑 4 แท็บหลัก</p>
+
+      <h4>📅 งานประจำ</h4>
+      <p>เรื่องที่ลงประจำแต่ละวัน จัดกลุ่มตามคนทำ แต่ละแถวมี:</p>
+      <ul>
+        <li><b>สถานะรายวัน</b>: <span class="tag" style="background:#f1f3f6;color:#5b6472;">ยังไม่ทำ</span> <span class="tag" style="background:#e6f7ee;color:#1a9c6b;">ทำแล้ว</span> <span class="tag" style="background:#fdf3e3;color:#b9791b;">งด</span>(ต้นทางงดลง) <span class="tag" style="background:#f1eafd;color:#7b3fd4;">เลื่อน</span></li>
+        <li><b>＋ ตอน</b>: จัดการตอนที่ค้าง — เพิ่มเลขตอน, ติ๊กออกเมื่อทำเสร็จ, หรือ "เคลียร์ทุกตอน"</li>
+        <li><b>🔗 / 📁</b>: ลิงก์ต้นทาง / ลิงก์ Google Drive (กดตอนว่างเพื่อใส่)</li>
+        <li><b>⏏</b>: ดรอปเรื่อง (จบซีซั่น / จบแล้ว / LC / งดไม่มีกำหนด) · <b>✎</b>: แก้ไข · <b>✕</b>: ลบ (ไปถังขยะ)</li>
+      </ul>
+
+      <h4>📆 ตารางปฏิทิน</h4>
+      <p>ภาพรวมงานประจำทั้งหมดในหน้าเดียว จัดเป็นการ์ดรายคน (สีประจำตัว) แยกเป็นแถวรายวัน — <b>สร้างจากข้อมูลจริง อัปเดตอัตโนมัติ</b> พอแก้เรื่องในแท็บงานประจำ ตารางนี้เปลี่ยนตามทันที · เรื่องที่มีตอนค้างจะมีป้าย (ค้าง N) · กด <b>📷 บันทึกเป็นรูป</b> เซฟเป็น PNG ไปแชร์ได้ (ไม่รวมเรื่องที่ดรอป)</p>
+
+      <h4>🆕 เรื่องเปิดใหม่</h4>
+      <p>ติดตามเรื่องที่กำลังจะเปิด ติ๊กว่าใครทำเสร็จบ้าง (4 คน) สถานะรวมคิดให้อัตโนมัติ · ✎ แก้ได้ (ที่ติ๊กไว้ไม่หาย)</p>
+
+      <h4>💰 ค่าใช้จ่าย (เงินสำรองจ่าย)</h4>
+      <p>ค่าใช้จ่ายคือเงินที่ออกก่อน บริษัทเคลียร์คืนทีหลัง · <b>Dashboard</b> โชว์ ยอดสำรองจ่ายรวม, <b>⏳ ค้างเบิก</b> (บริษัทยังไม่คืน), ✅ เบิกคืนแล้ว, เฉลี่ย/เดือน · <b>กราฟรายเดือน</b> เขียว=เคลียร์แล้ว ส้ม=ค้างเบิก · <b>ติ๊กเบิกคืนได้ 2 แบบ</b>: ติ๊กช่องหน้าแต่ละรายการ หรือกด "✅ ติ๊กเคลียร์ทั้งเดือน" ทีเดียว · เดือนจะขึ้น ✅ เองเมื่อทุกรายการถูกเบิกครบ · เลือกเดือนย้อนหลังดูได้ · วันที่ตั้งเป็นวันนี้ให้อัตโนมัติ</p>
+
+      <h4>🗓️ กำหนดการเปิดเรื่อง</h4>
+      <p>วางแผนล่วงหน้าว่าเรื่องไหนเปิดวันไหน มีนับถอยหลัง ("อีก 3 วัน") ใกล้ถึง/เลยกำหนดขึ้นป้ายเตือน</p>
+
+      <div class="divider"></div>
+      <p style="font-weight:800;font-size:14px;color:var(--ink);">⭐ ตัวช่วยในแท็บงานประจำ</p>
+
+      <h4>📍 กรองมาที่ "วันนี้" อัตโนมัติ</h4>
+      <p>เปิดเว็บวันไหน จะกรองงานของวันนั้นให้เองอัตโนมัติ · <b>นับวันเปลี่ยนตอน 2 ทุ่ม</b> — ก่อน 20:00 ยังแสดงงานของวันก่อนหน้า พอถึง 2 ทุ่มค่อยเปลี่ยนเป็นวันปัจจุบัน (เช่น อาทิตย์ก่อน 2 ทุ่มเห็นงานเสาร์ พอ 2 ทุ่มเปลี่ยนเป็นอาทิตย์) · กดชิป <b>📍 วันนี้อัตโนมัติ</b> เพื่อปิด/เปิด (จำเฉพาะเครื่องคุณ) · จะกดดูวันอื่นหรือ "ทั้งหมด" เมื่อไหร่ก็ได้</p>
+
+      <h4>👤 งานของฉัน + ภาระแต่ละคน</h4>
+      <p>การ์ดด้านบนสรุปว่าแต่ละคนมีกี่เรื่อง/กี่ตอนค้าง (กดการ์ดเพื่อกรอง) · ปุ่ม <b>⭐ งานของฉัน</b> กรองเห็นเฉพาะงานตัวเองในคลิกเดียว</p>
+
+      <h4>🔴 ป้าย "ค้าง" + แจ้งเตือนงานค้าง</h4>
+      <p>เรื่องที่มีตอนค้างขึ้นป้ายแดงบอกจำนวน + เลขตอน เช่น "ค้าง 3 ตอน · ตอน 1,2,3" — <b>ยิ่งค้างเยอะสียิ่งเข้ม</b> · ถ้ามีงานค้าง จะมี<b>แถบเตือนสีแดงบนสุด</b>ตอนเปิดเว็บ บอกว่าค้างกี่ตอน กด "ดูงานค้าง" เพื่อกรองเห็นเฉพาะเรื่องที่ค้างทันที (กดปิดแถบเตือนได้)</p>
+
+      <h4>⏏ ดรอปเรื่อง (จบซีซั่น / จบแล้ว / LC / งดไม่มีกำหนด)</h4>
+      <p>เรื่องจบซีซั่นหรือโดน LC (ถูกลิขสิทธิ์) กด ⏏ แล้วเลือกเหตุผล · <b>ถ้ายังมีตอนค้าง เรื่องจะยังอยู่ในงานปกติ</b> (ขึ้นป้าย ⏳ รอดรอป) ให้ทำตอนที่ค้างต่อได้ พอเคลียร์ตอนค้างหมด <b>ระบบจะย้ายเข้าดรอป/จบให้เองอัตโนมัติ</b> — งานค้างไม่หายไปเฉยๆ · กด <b>📥 ดูเรื่องดรอป/จบ</b> เพื่อดู แล้ว "↩ เอากลับ" ได้</p>
+
+      <h4>📥 ลิงก์โหลดรายวัน + 📚 คลังย้อนหลัง</h4>
+      <p>แถบ "ลิงก์โหลดรายวัน" กดขยายเพื่อแปะลิงก์โฟลเดอร์โหลด raw แยกตามวัน (จ.–อา.) ทั้งทีมใช้ร่วมกัน · <b>ใส่ได้หลายลิงก์ต่อวัน</b> (กด ＋ ลิงก์ ของแต่ละวัน ตั้งชื่อกำกับได้ เช่น "ตอนหลัก"/"ตอนพิเศษ") · ✎ แก้ · ✕ ลบทีละลิงก์ · ถ้าลิงก์เปลี่ยนทุกอาทิตย์ กด <b>🧹 ล้าง+เก็บเข้าคลัง</b> ระบบเก็บชุดปัจจุบันเข้าคลังก่อนล้าง · เปิด <b>📚 คลังย้อนหลัง</b> ดูลิงก์สัปดาห์ก่อนๆ ได้ (พับไว้ กดกางดู, ค้นหา/กรองตามเดือนได้)</p>
+
+      <h4>🔄 รีเซ็ตอัตโนมัติรายสัปดาห์</h4>
+      <p>ขึ้นสัปดาห์ใหม่ (จันทร์) ระบบรีเซ็ตสถานะ "ทำแล้ว/งด/เลื่อน" กลับเป็น "ยังไม่ทำ" ให้เอง — แต่<b>ตอนที่ค้างไม่หาย</b> · กดปุ่มรีเซ็ตเองระหว่างสัปดาห์ก็ได้</p>
+
+      <div class="divider"></div>
+      <p style="font-weight:800;font-size:14px;color:var(--ink);">🛡️ เครื่องมือบนหัวเว็บ</p>
+
+      <h4>🗑️ ถังขยะ</h4>
+      <p>ทุกอย่างที่ลบ (ทุกแท็บ) มาอยู่ที่นี่ กู้คืนกลับที่เดิมได้ หรือลบถาวรทีหลัง เป็นถังกลางทั้งทีม เผลอลบก็ไม่หายทันที</p>
+
+      <h4>🕘 ประวัติกิจกรรม</h4>
+      <p>บันทึกว่าใครทำอะไรเมื่อไหร่ (เพิ่ม/ลบ/เปลี่ยนสถานะ/ดรอป/กู้คืน ฯลฯ) เก็บย้อนหลัง 30 วัน แชร์ทั้งทีม — ต้องตั้งชื่อที่ ⚙️ ก่อน ไม่งั้นขึ้น "ไม่ระบุ"</p>
+
+      <h4>💾 สำรอง / กู้คืน</h4>
+      <p><b>ส่งออก</b> = ดาวน์โหลดข้อมูลทั้งหมดเก็บกันหาย · <b>นำเข้า</b> = โหลดไฟล์กลับมา (⚠️ เขียนทับทั้งทีม — ระบบดาวน์โหลดสำรองของปัจจุบันให้ก่อนอัตโนมัติ กันพลาด) แนะนำสำรองเป็นระยะ</p>
+
+      <h4>🌙 โหมดมืด/สว่าง</h4>
+      <p>กดสลับได้ตลอด จำค่า<b>เฉพาะเครื่องแต่ละคน</b> ไม่กระทบคนอื่น</p>
+
+      <div class="divider"></div>
+
+      <h4>💡 เกร็ดควรรู้</h4>
+      <ul>
+        <li>รหัสเรื่องเลขนำหน้า = วัน (1=จันทร์ … 7=อาทิตย์, 8=ไม่ระบุ, <b>0=จบแล้ว</b>)</li>
+        <li>ข้อมูลบันทึกอัตโนมัติทุกครั้งที่แก้ ไม่ต้องกดเซฟ</li>
+        <li>แก้แล้วหน้าไม่เด้งขึ้นบน เลื่อนดูตรงไหนก็แก้ต่อได้</li>
+        <li>ต้องเปิดผ่าน Claude เท่านั้น ระบบแชร์ข้อมูลถึงทำงาน</li>
+      </ul>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="closeModal('modalHelp')" style="flex:1; justify-content:center;">เข้าใจแล้ว</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: episode manager -->
+<div class="modal-backdrop" id="modalEpisodes">
+  <div class="modal">
+    <h3 id="epModalTitle">จัดการตอนที่ค้าง</h3>
+    <p style="font-size:12.5px; color:var(--ink-soft); margin:0 0 10px;">กด ✕ บนตอนที่ทำเสร็จเพื่อเอาออก · พิมพ์เลขตอนเพิ่มได้หลายตอน (คั่นด้วยเว้นวรรคหรือจุลภาค)</p>
+    <div class="ep-chip-wrap" id="epChips"></div>
+    <div id="epClearWrap" style="margin-bottom:12px;">
+      <button class="btn btn-danger-ghost" id="epClearBtn" style="width:100%; justify-content:center;">✓ ทำเสร็จหมดแล้ว — เคลียร์ทุกตอน</button>
+    </div>
+    <div class="field">
+      <label>เพิ่มตอนที่ค้าง</label>
+      <div style="display:flex; gap:8px;">
+        <input id="epAddInput" type="text" placeholder="เช่น 12, 13, 9.5, พิเศษ" style="flex:1;">
+        <button class="btn btn-primary" id="epAddBtn" style="white-space:nowrap;">เพิ่ม</button>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="closeModal('modalEpisodes')" style="flex:1; justify-content:center;">เสร็จ</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: add schedule entry -->
+<div class="modal-backdrop" id="modalSchedule">
+  <div class="modal">
+    <h3 id="scheduleModalTitle">เพิ่มกำหนดการเปิดเรื่อง</h3>
+    <div id="schedNoteSlot"></div>
+    <div class="field"><label>วันตอนแรกออก (ไม่บังคับ — เรื่องที่ตอนแรกมาก่อน)</label><div class="date-row"><input id="sFirstDate" type="date"><button type="button" class="btn btn-ghost date-today" onclick="setDateToday('sFirstDate')">วันนี้</button></div></div>
+    <div class="field"><label>วันที่จะเปิด (ตอนที่เหลือ / ทั้งเรื่อง)</label><div class="date-row"><input id="sDate" type="date"><button type="button" class="btn btn-ghost date-today" onclick="setDateToday('sDate')">วันนี้</button></div></div>
+    <div class="field"><label>รหัส/ชื่อเรื่อง</label><input id="sTitle" type="text" placeholder="เช่น 18-28 หรือ ชื่อเรื่อง"></div>
+    <div class="field"><label>คนทำ (ไม่บังคับ)</label>
+      <select id="sPerson">
+        <option value="">— ยังไม่ระบุ —</option>
+        <option value="เหนือ">เหนือ</option><option value="บิ๊ก">บิ๊ก</option>
+        <option value="ยูตะ">ยูตะ</option><option value="น๊อต">น๊อต</option>
+      </select>
+    </div>
+    <div class="field"><label>สถานะ</label>
+      <select id="sStatus">
+        <option value="planned">วางแผนไว้</option>
+        <option value="preparing">กำลังเตรียม</option>
+        <option value="firstout">ตอนแรกออกแล้ว</option>
+        <option value="opened">เปิดแล้ว</option>
+      </select>
+    </div>
+    <div class="field"><label>ลิงก์ (ไม่บังคับ)</label><input id="sLink" type="text" placeholder="https://"></div>
+    <div class="field"><label>หมายเหตุ (ไม่บังคับ)</label><input id="sNote" type="text" placeholder=""></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modalSchedule')">ยกเลิก</button>
+      <button class="btn btn-primary" id="scheduleSaveBtn" onclick="saveSchedule()">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<!-- Generic confirm dialog -->
+<div class="modal-backdrop" id="modalConfirm">
+  <div class="modal">
+    <h3 id="confirmTitle">ยืนยัน</h3>
+    <p id="confirmMsg" style="font-size:14px; color:var(--ink-soft); margin:0 0 4px; white-space:pre-line;"></p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="confirmCancel">ยกเลิก</button>
+      <button class="btn btn-primary" id="confirmOk">ตกลง</button>
+    </div>
+  </div>
+</div>
+
+<!-- Generic prompt dialog -->
+<div class="modal-backdrop" id="modalPrompt">
+  <div class="modal">
+    <h3 id="promptTitle">กรอกข้อมูล</h3>
+    <div class="field"><input id="promptInput" type="text" placeholder=""></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="promptCancel">ยกเลิก</button>
+      <button class="btn btn-primary" id="promptOk">ตกลง</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- ============================================================
+     Supabase storage shim + login gate
+     เพิ่มเข้ามาเพื่อรันบน GitHub Pages โดยไม่แก้โค้ดแอปเดิม
+     ตั้งค่า SUPABASE_URL / SUPABASE_ANON_KEY ด้านล่าง
+     ============================================================ -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js" integrity="sha512-xOXF+nzoFmJi/kmdwH/GpVZJqJ3VMVNKDX0yaG5KSS/l+hloBoe7KLa6B/c3N11x3oYIYrdewmcakorQXpGNeg==" crossorigin="anonymous"></script>

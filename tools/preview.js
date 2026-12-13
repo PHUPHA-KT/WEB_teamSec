@@ -107,7 +107,7 @@ http.createServer((req, res) => {
     }
     const file = url.pathname.replace(/\/+$/, '') === '/staging' ? 'staging/index.html' : 'index.html';
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end(build(file));   // สร้างใหม่ทุกครั้งที่โหลด — rebuild แล้วกด refresh ได้เลย
+    res.end(build(file));   // สร้างใหม่ทุกครั้งที่โหลด — node tools/build.js แล้วกด refresh ได้เลย
   } catch (e) {
     res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end(String(e.message));

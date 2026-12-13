@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ระบบจัดการงานคัดเรื่อง</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox%3D%220 0 64 64%22%3E %3Cdefs%3E%3ClinearGradient id%3D%22g%22 x1%3D%220%22 y1%3D%220%22 x2%3D%221%22 y2%3D%221%22%3E%3Cstop offset%3D%220%22 stop-color%3D%22%230b3d78%22%2F%3E%3Cstop offset%3D%221%22 stop-color%3D%22%231c6fd1%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E %3Crect width%3D%2264%22 height%3D%2264%22 rx%3D%2214%22 fill%3D%22url(%23g)%22%2F%3E %3Cpath d%3D%22M20 10 h24 a4 4 0 0 1 4 4 v40 l-16 -9 l-16 9 v-40 a4 4 0 0 1 4 -4 z%22 fill%3D%22%23fff%22%2F%3E %3Cpath d%3D%22M24 29 L30 35 L41 22%22 fill%3D%22none%22 stroke%3D%22%231c6fd1%22 stroke-width%3D%225%22 stroke-linecap%3D%22round%22 stroke-linejoin%3D%22round%22%2F%3E %3C%2Fsvg%3E">
+<meta name="theme-color" content="#1c6fd1">
+<style>
+@@include css/main.css@@
+@@staging css/staging.css@@
+</style>
+</head>
+<body>
+@@include body.html@@
+<style>
+@@include css/auth.css@@
+</style>
+<script>
+@@include js/supabase-shim.js@@
+</script>
+<script>
+@@include js/app/01-core.js@@
+@@include js/app/02-backlog-owners.js@@
+@@include js/app/03-multi-day.js@@
+@@include js/app/04-story-fields.js@@
+@@include js/app/05-lc-check.js@@
+@@include js/app/06-missed-strip.js@@
+@@include js/app/07-season-check.js@@
+@@include js/app/08-row-ui.js@@
+@@include js/app/09-month-dates.js@@
+@@include js/app/10-code-check.js@@
+@@include js/app/11-split-episodes.js@@
+@@include js/app/12-pause.js@@
+@@include js/app/13-new-story-days.js@@
+@@include js/app/14-day-link-drag.js@@
+@@include js/app/15-new-story-history.js@@
+@@include js/app/16-team2.js@@
+@@include js/app/17-ui-basics.js@@
+@@include js/app/18-load.js@@
+@@include js/app/19-merge.js@@
+@@include js/app/20-storage.js@@
+@@include js/app/21-trash.js@@
+@@include js/app/22-realtime.js@@
+@@include js/app/23-backup-status.js@@
+@@include js/app/24-export-import.js@@
+@@include js/app/25-tabs-stats-filters.js@@
+@@include js/app/26-recurring-tab.js@@
+@@include js/app/27-me-workload.js@@
+@@include js/app/28-day-links-activity.js@@
+@@include js/app/29-drop.js@@
+@@include js/app/30-recurring-edit.js@@
+@@include js/app/31-new-stories-expenses.js@@
+@@include js/app/32-schedule-helpers.js@@
+@@include js/app/33-all-stories.js@@
+@@include js/app/34-code-serial.js@@
+@@include js/app/35-schedule-tab.js@@
+@@include js/app/36-render.js@@
+@@include js/app/37-calendar.js@@
+@@staging js/staging.js@@
+loadAll();
+</script>
+</body>
+</html>

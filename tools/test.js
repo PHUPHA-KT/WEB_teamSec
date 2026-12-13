@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 // ทดสอบส่วนที่เคยพังเงียบๆ (merge / รีเซ็ตรายสัปดาห์ / poll) — ไม่ต้องติดตั้งอะไร
 //
-//   node tools/test.js                 เช็คว่า rebuild จาก src/ ได้ไฟล์ตรงกับที่ commit + เทส staging/index.html และ index.html
-//   node tools/test.js <ไฟล์ export>   เช็ค rebuild จากไฟล์ export นั้นแทน src/base.html
+//   node tools/test.js   เช็คว่า build จาก src/ ได้ไฟล์ตรงกับที่ commit + เทส staging/index.html และ index.html
 //
 // ดึงฟังก์ชันออกจาก <script> ของหน้าเว็บมารันใน vm (ไม่ต้องมีเบราว์เซอร์)
 
@@ -159,13 +158,9 @@ function suite(file, staging){
   else ok(!html.includes('STAGING_KEY_PREFIX'), 'เว็บหลักต้องไม่มี key stg_');
 }
 
-// ---- rebuild ตรงกับไฟล์ที่ commit ----
-const SRC = process.argv[2];
-for(const flag of [[], ['--staging']]){
-  const args = [path.join(__dirname, 'rebuild.js'), ...(SRC ? [SRC] : []), '--check', ...flag];
-  try{ execFileSync(process.execPath, args, { stdio: 'pipe' }); passed++; }
-  catch(e){ failed++; console.log('  ✗ rebuild ' + (flag[0] || '') + ' ไม่ตรงกับไฟล์ที่มีอยู่: ' + String(e.stderr || e.message).trim()); }
-}
+// ---- build จาก src/ ตรงกับไฟล์ที่ commit ----
+try{ execFileSync(process.execPath, [path.join(__dirname, 'build.js'), '--check'], { stdio: 'pipe' }); passed += 2; }
+catch(e){ failed++; console.log('  ✗ build ไม่ตรงกับไฟล์ที่มีอยู่: ' + String(e.stderr || e.stdout || e.message).trim()); }
 
 suite('staging/index.html', true);
 suite('index.html', false);

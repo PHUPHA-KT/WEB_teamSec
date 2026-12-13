@@ -4,11 +4,13 @@ Live: https://phupha-kt.github.io/WEB_teamSec/
 
 | ไฟล์ | คืออะไร |
 |---|---|
-| `index.html` | ตัวที่ deploy — แอป + ชั้น Supabase (login, cache, realtime) + patch ของ repo นี้ |
+| `index.html` | ตัวที่ deploy — **สร้างจาก `src/` ห้ามแก้ตรงๆ** |
+| `staging/index.html` | เว็บทดลอง (`/staging/`) — สร้างจาก `src/` เหมือนกัน |
+| `src/` | โค้ดต้นฉบับ (ดู "แก้โค้ด") |
+| `tools/build.js` | ประกอบ `src/` เป็น `index.html` + `staging/index.html` |
+| `tools/test.js` | เทสทั้งหมด + เช็คว่า build ตรงกับไฟล์ที่ commit |
 | `supabase-setup.sql` | SQL สร้างตาราง + RLS + realtime (รันครั้งเดียวตอนตั้งค่า) |
-| `tools/rebuild.js` | ประกอบ `index.html` ใหม่จากไฟล์ export ของแอป (ดู "อัปเดตแอป") |
 | `tools/preview.js` | พรีวิวในเครื่องด้วยข้อมูลจำลอง ไม่แตะ Supabase |
-| `ระบบจัดการงานคัดเรื่อง.html` | ไฟล์ export ล่าสุดจาก host เดิม — backup, ไม่ขึ้น git |
 | `tools/backup/` | backup อัตโนมัติรายวันด้วย GitHub Actions (repo private แยก) — ดู `tools/backup/README.md` |
 | `seed-backup.json` | ข้อมูลทีม ณ วันย้ายขึ้น Supabase — backup, ไม่ขึ้น git **อย่าลบ** |
 
@@ -26,7 +28,7 @@ Live: https://phupha-kt.github.io/WEB_teamSec/
 
 ### 2. ใส่คีย์
 
-ใน `index.html` หา 2 บรรทัดนี้ (อยู่ต้น shim):
+ใน `src/js/supabase-shim.js` หา 2 บรรทัดนี้ แล้วรัน `node tools/build.js` + `node tools/build.js --staging`:
 
 ```js
 const SUPABASE_URL      = 'https://xxxxx.supabase.co';
@@ -48,45 +50,33 @@ push ขึ้น repo public → **Settings → Pages** → Source: `Deploy fro
 
 ---
 
-## อัปเดตแอป (เมื่อมีไฟล์ export ใหม่จาก host เดิม)
+## แก้โค้ด
 
-แอปยังพัฒนาต่อบน host เดิม (ไฟล์ที่ใช้ `window.storage`). **ห้าม**เอาไฟล์นั้นมาแทน `index.html` ตรงๆ —
-มันไม่มี Supabase, มี SEED ข้อมูลจริงฝังอยู่ (ลิงก์ Drive 51 อัน), และไม่มี fix ของ repo นี้
+ต้นฉบับอยู่ใน `src/` — `index.html` กับ `staging/index.html` สร้างจากที่นี่ **แก้ไฟล์ที่สร้างแล้วตรงๆ จะโดนทับ**
 
-```bash
-node tools/rebuild.js "C:/Users/tanap/Downloads/ระบบจัดการงานคัดเรื่อง.html"
-```
+| ไฟล์ | คืออะไร |
+|---|---|
+| `src/page.html` | โครงหน้า — บรรทัด `@@include <ไฟล์>@@` ใส่ไฟล์นั้นตรงจุดนั้น, `@@staging <ไฟล์>@@` ใส่เฉพาะเว็บทดลอง |
+| `src/body.html` | HTML ของหน้า (header, แท็บ, modal ทั้งหมด) |
+| `src/css/main.css` · `auth.css` · `staging.css` | สไตล์หลัก · หน้า login · แถบม่วงเว็บทดลอง |
+| `src/js/supabase-shim.js` | ชั้น Supabase: login, cache, เซฟแบบเช็คเวอร์ชัน, realtime |
+| `src/js/app/NN-*.js` | แอป แยกตามเรื่อง รันตามลำดับเลข (ห้ามสลับลำดับ — ตัวแปร `let`/`const` ระดับบนต้องประกาศก่อนใช้) |
+| `src/js/staging.js` | เว็บทดลอง: เติม `stg_` หน้าทุก key + แถบม่วง |
 
-สคริปต์จะ:
+หาโค้ด: ค้นชื่อฟังก์ชันใน `src/js/app/` เช่น `renderCalendar` อยู่ `37-calendar.js`, `mergeById` อยู่ `19-merge.js`
 
-1. ดึงชั้น Supabase (shim + คีย์ + login + realtime) จาก `index.html` ปัจจุบัน
-2. ตัด SEED ออก
-3. ใส่ patch ทั้งหมด (safeUrl, debounce, กันเขียนทับตอนเน็ตล่ม, มือถือ, 2 ทุ่ม, ตอน 9.5, backup รู้สัปดาห์ ฯลฯ)
-4. **ข้าม**ขั้นที่ไฟล์ใหม่มีอยู่แล้ว (เช่นถ้าย้าย fix ไปใส่ฝั่ง host เอง)
-5. **หยุดทันที**ถ้าโครงสร้างไฟล์เปลี่ยนจน anchor ไม่เจอ — ไม่เขียนครึ่งๆ กลางๆ บอกว่าขั้นไหน
-
-ดูก่อน push:
+ขั้นตอน:
 
 ```bash
-node tools/preview.js
+node tools/build.js --staging     # สร้างเว็บทดลอง
+node tools/preview.js --data <backup.json>   # http://localhost:8010/staging
+node tools/build.js               # พอใจแล้ว สร้างเว็บหลัก
+node tools/test.js                # ต้องผ่านก่อน push ทุกครั้ง (มีเช็คว่า build ตรงกับไฟล์ที่ commit)
 ```
 
-เปิด http://localhost:8010 — ใช้ข้อมูลจาก `seed-backup.json` ไม่ต้อง login ไม่แตะ Supabase. แก้ `index.html` แล้วกด refresh ได้เลย
+ลองฟีเจอร์ในเว็บทดลองก่อน: `node tools/build.js --freeze-live` (ล็อกเว็บหลักไว้ที่ commit ปัจจุบัน — เขียนลง `src/LIVE_COMMIT`) แล้วแก้ `src/` ได้เลย build `--staging` อย่างเดียว · พอใจแล้ว `node tools/build.js --promote` = รวมเข้าเว็บหลัก (ลบล็อก + build ทั้งสองเว็บ)
 
-พอใจแล้ว:
-
-```bash
-git add -A
-git commit -m "Rebase on upstream export"
-git push
-```
-
-แล้วก๊อปไฟล์ export มาทับ `ระบบจัดการงานคัดเรื่อง.html` เก็บเป็น backup
-
-### แก้โค้ดเล็กน้อยเอง
-
-แก้ `index.html` ตรงๆ แล้ว push ได้. **แต่**ครั้งหน้าที่รัน rebuild จากไฟล์ export ใหม่ การแก้นั้นจะหาย —
-ถ้าอยากให้อยู่ถาวร เพิ่มเป็น `step(label, marker, fn)` ใน `tools/rebuild.js` (marker = ข้อความที่มีเฉพาะเมื่อ patch นั้นใส่แล้ว)
+ระบบเก่า (`tools/rebuild.js` ต่อ patch ~70 ขั้นจากไฟล์ export) เลิกใช้แล้ว 13 ธ.ค. 2026 — ย้อนดูได้ที่ tag `before-restructure`
 
 ---
 
@@ -97,28 +87,18 @@ git push
 - **กู้คืน backup**: สถานะ ทำแล้ว/ยังไม่ทำ/เลื่อน/งด กลับมาตามไฟล์เสมอ ไม่รีเซ็ตให้ (ถ้าไฟล์จากสัปดาห์อื่นจะบอกไว้ กด "รีเซ็ตสถานะ" เองได้)
 - **เรื่องหลายวัน/สัปดาห์**: ติ๊กหลายวันใน modal ได้ — เก็บเป็น `days` + `statusByDay` (สถานะแยกต่อวัน) ส่วน `day` = วันแรก ไว้ให้โค้ดเก่าอ่าน. เรื่องวันเดียวไม่มี 2 field นี้ ทำงานเหมือนเดิม
 - **ตอนล่าสุดที่ทำแล้ว**: `lastEp` (ตัวเลข/ข้อความ เหมือนตอนค้าง) โชว์ป้าย "ล่าสุด ตอน N" ในงานประจำ + ทุกเรื่อง — อัปเดตเองตอนกด ✕ ตอนค้าง / เคลียร์ทุกตอน (เอาตอนที่สูงกว่า) กดป้ายแก้เองได้. เปลี่ยนสถานะรายสัปดาห์ **ไม่** บวกให้เอง (ตัดสินใจแล้ว)
-- **ป้ายเว็บต้นทาง**: ตัวย่อจากโดเมนของ `link` (LZ / RIDI / KKO / TT / MRB / MD …) หน้าชื่อเรื่องในงานประจำ + ทุกเรื่อง ไม่ต้องกรอกเพิ่ม — เพิ่มเว็บใหม่ที่ `SOURCE_ABBR` ใน `tools/source.js` โดเมนที่ไม่รู้จักใช้ชื่อโดเมนย่อ
+- **ป้ายเว็บต้นทาง**: ตัวย่อจากโดเมนของ `link` (LZ / RIDI / KKO / TT / MRB / MD …) หน้าชื่อเรื่องในงานประจำ + ทุกเรื่อง ไม่ต้องกรอกเพิ่ม — เพิ่มเว็บใหม่ที่ `SOURCE_ABBR` ใน `src/js/app/04-story-fields.js` โดเมนที่ไม่รู้จักใช้ชื่อโดเมนย่อ
 - **ย้ายเรื่องเปิดใหม่ก่อนติ๊กครบ**: ปุ่ม → งานประจำ ขึ้นทุกการ์ด ถ้ายังไม่ครบ การ์ดเก็บ `promotedId` (id งานประจำ) ขึ้นป้าย "อยู่ในงานประจำแล้ว · รอ: …" แล้วลงถังขยะเองเมื่อคนสุดท้ายติ๊ก. ถ้างานประจำตัวนั้นถูกลบ ปุ่มกลับมา
-- **แก้พร้อมกัน**: `mergeById` รวมแบบ 3-way ทีละช่อง (`tools/merge.js`) — 2 คนแก้คนละช่องของเรื่องเดียวกันได้ทั้งคู่, ตอนค้าง/วัน รวมแบบเซ็ต, object รวมทีละ key, ชนช่องเดียวกัน = เครื่องที่เซฟทีหลังชนะ
+- **แก้พร้อมกัน**: `mergeById` รวมแบบ 3-way ทีละช่อง (`src/js/app/19-merge.js`) — 2 คนแก้คนละช่องของเรื่องเดียวกันได้ทั้งคู่, ตอนค้าง/วัน รวมแบบเซ็ต, object รวมทีละ key, ชนช่องเดียวกัน = เครื่องที่เซฟทีหลังชนะ
 - **ประวัติ**: เก็บ 30 วัน (สูงสุด 1500 รายการ) แทน 150 รายการ
-- **ชื่อ 2 แบบ**: `name` = ชื่อแปล, `origName` = ต้นฉบับ (`tools/origname.js`) — ไม่มีชื่อแปลใช้ต้นฉบับแทน (`displayName`), ค้นหาได้ทั้งคู่, ย้ายจากเรื่องเปิดใหม่ใส่ชื่อที่ติดรหัสลงต้นฉบับ. โหลดครั้งแรกย้ายชื่อเก่าที่เป็นอักษรเกาหลี/ญี่ปุ่น/จีนล้วนไป `origName` ให้เอง
+- **ชื่อ 2 แบบ**: `name` = ชื่อแปล, `origName` = ต้นฉบับ (`src/js/app/04-story-fields.js`) — ไม่มีชื่อแปลใช้ต้นฉบับแทน (`displayName`), ค้นหาได้ทั้งคู่, ย้ายจากเรื่องเปิดใหม่ใส่ชื่อที่ติดรหัสลงต้นฉบับ. โหลดครั้งแรกย้ายชื่อเก่าที่เป็นอักษรเกาหลี/ญี่ปุ่น/จีนล้วนไป `origName` ให้เอง
 - **วันเปลี่ยนตอน 2 ทุ่ม**: ก่อน 20:00 ยังนับเป็นเมื่อวาน — ตัวกรอง/เลยกำหนด/รีเซ็ตรายสัปดาห์ ใช้กติกาเดียวกัน (`DAY_ROLLOVER_HOUR`)
 - **Free tier**: Supabase หยุด project ถ้าไม่มีคนใช้ 7 วัน — **หยุดเกิน 90 วัน = ลบถาวร**. ตั้ง backup รายวัน (`tools/backup/`) แล้วจะไม่หยุดอีก เพราะมีการล็อกอินทุกวัน
-- **library**: `supabase-js` pin ที่ `@2.116.0` ไม่ใช่ `@2` — ไม่พังเองตอน library ออกเวอร์ชันใหม่. อัปเดตเมื่อพร้อม: แก้เลขใน `index.html` ทดสอบ login + เซฟ + realtime ก่อน push
+- **library**: `supabase-js` pin ที่ `@2.116.0` ไม่ใช่ `@2` — ไม่พังเองตอน library ออกเวอร์ชันใหม่. อัปเดตเมื่อพร้อม: แก้เลขใน `src/body.html` ทดสอบ login + เซฟ + realtime ก่อน push
 - **ชื่อในประวัติแก้ไข**: มาจาก `user_metadata.name` ของบัญชี (ตั้งด้วย SQL ข้อ 7 ใน `supabase-setup.sql`) — ไม่ตั้ง = ใช้ชื่อจาก ⭐ หรือส่วนหน้าอีเมล. ตั้งเป็นชื่อในทีมเป๊ะ (เหนือ/บิ๊ก/ยูตะ/น๊อต) แล้ว ⭐ งานของฉัน จะตั้งให้เองตอนล็อกอิน
 - **debug realtime**: Console → `storage.realtimeInfo()`
 
-## เว็บทดลอง (staging) — รวมเข้าเว็บหลักแล้ว 3 ต.ค. 2026
-- `node tools/rebuild.js <export> --staging` → `staging/index.html` (เปิดที่ `/staging/`) เก็บข้อมูลแยกด้วย key `stg_` · ขั้นที่ส่ง `{ staging: true }` เข้าเฉพาะเว็บทดลอง
-- `--check` = build ในหน่วยความจำแล้วเทียบกับไฟล์ที่ commit · `node tools/test.js <export>` = เทสทั้งหมด (merge / รีเซ็ต / poll / เซฟแบบเช็คเวอร์ชัน)
+## เว็บทดลอง (staging)
+- `staging/index.html` (เปิดที่ `/staging/`) เก็บข้อมูลแยกด้วย key `stg_` — แตะข้อมูลเว็บหลักไม่ได้
 - `node tools/preview.js --data <backup.json>` เปิดได้ทั้ง `/` และ `/staging` storage จำลองมีเวอร์ชัน (ทดสอบเซฟชนกันได้)
-- รวมแล้ว: รีเซ็ตรายสัปดาห์ไม่ถูกย้อน (snapshot ก่อนรีเซ็ต) · poll ไม่ทับงานในเครื่อง · รีเซ็ตเองตอนเปิดค้างข้ามจันทร์ 2 ทุ่ม · เซฟแบบเช็ค `updated_at` (ชน = อ่านใหม่ merge ใหม่ สูงสุด 3 รอบ) · ป้ายเตือน backup เกิน 36 ชม. (`backup_status`) · แถบ "ผ่านวันแล้วยังไม่ทำ" · ประวัติละเอียดขึ้น + ถามก่อนติ๊กแทน · ปุ่มสถานะคลิกเดียว / เมนู ⋯ / เลิกทำ 5 วิ / Esc-Enter · ✕ ตอนค้างในแถว · ปฏิทินคลิกย้าย + ดับเบิลคลิกแก้ไข · โน้ตด้านขวาหน้ากำหนดการ (`schedule_note`)
-- ย้อนกลับได้ที่ tag `before-staging-merge`
-
-## สร้างเว็บจาก repo อย่างเดียว (7 ต.ค. 2026)
-- แก้ฟีเจอร์ที่ `tools/*.js` หรือขั้นใน `tools/rebuild.js` แล้วรัน:
-  - `node tools/rebuild.js` → `index.html` · `node tools/rebuild.js --staging` → `staging/index.html`
-  - `node tools/test.js` → เช็คว่า build ตรงกับที่ commit + เทสทั้งหมด (ควรผ่านก่อน push ทุกครั้ง)
-- ต้นฉบับแอปอยู่ที่ `src/base.html` (ตัดข้อมูลจริงแล้ว) · ชั้น Supabase อยู่ที่ `src/shim.html` — **อย่าแก้ index.html ตรงๆ** จะโดน build ทับ
-- ไม่ต้องใช้ไฟล์ใน Downloads อีกแล้ว (ยังรับ path ไฟล์ export ได้ถ้ามี export ใหม่)
-- `.gitattributes` บังคับ LF — clone บนเครื่องไหนก็ build ได้
+- รวมเข้าเว็บหลักทุกครั้ง: backup ข้อมูลก่อน (`run-backup.ps1`) + ทำ tag `before-<ชื่อ>-merge` ไว้ย้อนกลับ
