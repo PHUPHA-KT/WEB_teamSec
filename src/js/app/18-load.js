@@ -31,6 +31,7 @@ async function loadAll(){
   newStoryHistory = (app && Array.isArray(app.new_story_history)) ? app.new_story_history : [];
   team2Members    = (app && Array.isArray(app.team2_members))     ? app.team2_members : [];
   teams           = (app && Array.isArray(app.teams))             ? app.teams : [];
+  coinUsage       = (app && Array.isArray(app.coin_usage))        ? app.coin_usage : [];
 
   let needSave = false;
   if(!recurring){ recurring = SEED_RECURRING; needSave = true; }

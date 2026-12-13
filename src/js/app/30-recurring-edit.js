@@ -57,6 +57,7 @@ async function addEpisodes(){
   const added = eps.filter(e=>!have.has(epKey(e)));
   eps.forEach(e=>{ if(!have.has(epKey(e))) have.set(epKey(e), e); });
   item.pendingEpisodes = sortEpisodes([...have.values()]);
+  recordCoinUse(item, added);   // โหลดตอนมาแล้ว = ใช้เหรียญ
   if(added.length) logActivity(`ใส่ตอนค้าง "${displayName(item) || item.code}" ${added.map(epLabel).join(', ')}`);
   document.getElementById('epAddInput').value = '';
   renderEpChips();
@@ -123,6 +124,7 @@ function openRecurringModal(id){
   document.getElementById('rCode').value = item ? (item.code||'') : '';
   document.getElementById('rName').value = item ? (item.name||'') : '';
   document.getElementById('rOrigName').value = item ? (item.origName||'') : '';
+  document.getElementById('rCoins').value = item && item.coinsPerEp ? item.coinsPerEp : '';
   setPersonField(item ? teamOf(item) : defaultTeam(), item ? (item.person||'') : '');
   const rd = document.getElementById('rDays'); if(!rd.children.length) rd.innerHTML = dayChecksHtml();
   setDayChecks(item ? itemDays(item) : ['จันทร์']);
@@ -155,6 +157,7 @@ async function saveNewRecurring(){
     team: readTeamField('rTeam'),
     link: document.getElementById('rLink').value.trim(),
     gdrive: document.getElementById('rDrive').value.trim(),
+    coinsPerEp: parseFloat(document.getElementById('rCoins').value) > 0 ? parseFloat(document.getElementById('rCoins').value) : undefined,
   };
   if(editingRecurringId){
     const item = recurring.find(r=>r.id===editingRecurringId);
@@ -162,6 +165,7 @@ async function saveNewRecurring(){
     if(data.person !== item.person && !(await resolveBacklogOnReassign(item, data.person))) return;   // ปิดกล่อง = ไม่บันทึก
     Object.assign(item, data); // เก็บ status, ตอนค้าง, ฯลฯ ไว้เหมือนเดิม
     setTeam(item, item.team);
+    if(item.coinsPerEp === undefined) delete item.coinsPerEp;
     normalizeDays(item);
   } else {
     recurring.push({ id: uid('r'), ...data, chapter:'', status:'pending', pendingSinceDate:null, pendingEpisodes:[] });

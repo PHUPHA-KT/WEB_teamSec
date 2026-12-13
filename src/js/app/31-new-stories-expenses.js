@@ -291,6 +291,8 @@ function renderExpenses(){
     <div class="exp-card"><div class="exp-card-label">เฉลี่ย/เดือน</div><div class="exp-card-val">฿${fmtBaht(avgPerMonth)}</div></div>
   </div>`;
 
+  html += coinSectionHtml(expenseMonthFilter === 'all' ? todayDateStr().slice(0,7) : expenseMonthFilter);
+
   // ----- กราฟแท่งรายเดือน (เขียว=เคลียร์แล้ว, ส้ม=ยังค้างเบิก) -----
   if(monthKeys.length){
     const maxM = Math.max(...monthKeys.map(k=>byMonth[k]));
@@ -392,6 +394,8 @@ function openExpenseModal(id){
   document.getElementById('xAmount').value = e ? (e.amount||'') : '';
   document.getElementById('xDate').value = e ? (e.date||'') : todayDateStr();
   document.getElementById('xNote').value = e ? (e.note||'') : '';
+  document.getElementById('xCoins').value = e && e.coins ? e.coins : '';
+  renderCoinPacks();
   openModal('modalExpense');
 }
 async function saveExpense(){
@@ -403,14 +407,17 @@ async function saveExpense(){
     platform,
     amount,
     date: document.getElementById('xDate').value || '',
-    note: document.getElementById('xNote').value.trim()
+    note: document.getElementById('xNote').value.trim(),
+    coins: parseFloat(document.getElementById('xCoins').value) > 0 ? parseFloat(document.getElementById('xCoins').value) : undefined
   };
   if(editingExpenseId){
     const e = expenses.find(x=>x.id===editingExpenseId);
     if(!e){ showToast('รายการนี้ถูกลบไปแล้ว'); closeModal('modalExpense'); return; }
     Object.assign(e, data);
+    if(e.coins === undefined) delete e.coins;
   } else {
     expenses.push({ id: uid('e'), ...data });
+    if(data.coins === undefined) delete expenses[expenses.length-1].coins;
     logActivity(`เพิ่มค่าใช้จ่าย ${data.platform} ${fmtBaht(data.amount)} บาท`);
   }
   editingExpenseId = null;

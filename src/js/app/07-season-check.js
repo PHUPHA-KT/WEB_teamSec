@@ -81,8 +81,10 @@ async function missedToBacklog(id, day){
   const eps = parseEpisodeInput(raw);
   if(!eps.length){ showToast('ใส่เลขตอน หรือชื่อตอน เช่น 24, 9.5, พิเศษ'); return; }
   const have = new Map((item.pendingEpisodes || []).map(e=>[epKey(e), e]));
+  const added = eps.filter(e=>!have.has(epKey(e)));
   eps.forEach(e=>{ if(!have.has(epKey(e))) have.set(epKey(e), e); });
   item.pendingEpisodes = sortEpisodes([...have.values()]);
+  recordCoinUse(item, added);   // โหลดตอนมาแล้ว = ใช้เหรียญ
   setDayStatus(item, day, 'delayed');
   item.pendingSinceDate = null;
   logActivity(`ใส่ตอนค้าง "${displayName(item) || item.code}" ${eps.map(epLabel).join(', ')} (ยังไม่ได้ทำ${isMultiDay(item) ? ' ' + day : ''})`);

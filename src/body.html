@@ -47,6 +47,7 @@
       <div style="font-size:11.5px;color:var(--ink-soft);margin-top:4px;">ติ๊กได้หลายวันถ้าเรื่องลงหลายวันต่อสัปดาห์ — แต่ละวันมีสถานะทำแล้ว/ยังไม่ทำแยกกัน</div>
     </div>
     <div class="field"><label>ลิงก์ต้นทาง (ไม่บังคับ)</label><input id="rLink" type="text" placeholder="https://"></div>
+    <div class="field"><label>เหรียญต่อตอน (ไม่ใส่ = ตามเว็บ: Ridi 300 · Toptoon 3 · Mr.Blue 300 · Lezhin 3)</label><input id="rCoins" type="number" min="0" placeholder="Lezhin ใส่ 1–4 ตามเรื่อง"></div>
     <div class="field"><label>ลิงก์ Google Drive (ไม่บังคับ)</label><input id="rDrive" type="text" placeholder="https://drive.google.com/..."></div>
     <div class="modal-actions">
       <button class="btn btn-ghost" onclick="closeModal('modalRecurring')">ยกเลิก</button>
@@ -79,12 +80,14 @@
   <div class="modal">
     <h3 id="expenseModalTitle">เพิ่มค่าใช้จ่าย</h3>
     <div class="field"><label>แพลตฟอร์ม</label>
-      <input id="xPlatform" type="text" list="platformList" placeholder="เช่น toptoon, Ridi, lezhin, Mrblue">
+      <input id="xPlatform" type="text" list="platformList" oninput="renderCoinPacks()" placeholder="เช่น toptoon, Ridi, lezhin, Mrblue">
       <datalist id="platformList">
         <option value="toptoon"><option value="Ridi"><option value="lezhin"><option value="Mrblue">
       </datalist>
     </div>
-    <div class="field"><label>จำนวนเงิน (บาท)</label><input id="xAmount" type="number" placeholder="0"></div>
+    <div id="xPacks" class="coin-packs"></div>
+    <div class="field"><label>จำนวนเหรียญที่ได้ (ใส่เพื่อคิดค่าใช้จ่ายแยกทีม)</label><input id="xCoins" type="number" placeholder="เช่น 50000"></div>
+    <div class="field"><label>จำนวนเงิน (บาท — ยอดที่ตัดจริง)</label><input id="xAmount" type="number" placeholder="0"></div>
     <div class="field"><label>วันที่ (ไม่บังคับ)</label><div class="date-row"><input id="xDate" type="date"><button type="button" class="btn btn-ghost date-today" onclick="setDateToday('xDate')">วันนี้</button></div></div>
     <div class="field"><label>หมายเหตุ (ไม่บังคับ)</label><input id="xNote" type="text" placeholder="เช่น เติมพ้อยท์"></div>
     <div class="modal-actions">

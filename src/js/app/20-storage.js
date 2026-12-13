@@ -1,6 +1,6 @@
 // ===== ระบบเก็บข้อมูลรวมก้อนเดียว (ลดจำนวนคำสั่ง storage เพื่อกัน rate limit) =====
 // เก็บทุก collection ไว้ใน key เดียว 'appdata' — ทุกการเซฟ = อ่าน 1 + เขียน 1
-const DATA_KEYS = ['recurring_stories','new_stories','expenses','schedule_entries','trash','day_links','day_links_archive','activity','new_story_history','team2_members','teams'];
+const DATA_KEYS = ['recurring_stories','new_stories','expenses','schedule_entries','trash','day_links','day_links_archive','activity','new_story_history','team2_members','teams','coin_usage'];
 function getColl(k){
   switch(k){
     case 'recurring_stories': return recurring;
@@ -14,6 +14,7 @@ function getColl(k){
     case 'new_story_history': return newStoryHistory;
     case 'team2_members': return team2Members;
     case 'teams': return teams;
+    case 'coin_usage': return coinUsage;
   }
 }
 // แทนรายการด้วยค่าใหม่ แต่รายการที่มีอยู่แล้ว (id/trashId เดียวกัน) ใช้ object เดิมแล้วอัปเดตค่าในตัว
@@ -45,6 +46,7 @@ function setColl(k, v){
     case 'new_story_history': newStoryHistory = v; break;
     case 'team2_members': team2Members = v; break;
     case 'teams': teams = v; break;
+    case 'coin_usage': coinUsage = v; break;
   }
 }
 // อ่านข้อมูลรวมทั้งก้อน (1 คำสั่ง) — ถ้ายังไม่มี 'appdata' ให้ย้ายจาก key เก่า (migration)

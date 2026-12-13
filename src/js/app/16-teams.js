@@ -284,6 +284,7 @@ let lastAutoDay = '';        // วันที่ระบบตั้งให
 let team2Members = [];   // ของเดิมก่อนมี teams (ใช้ตอนสร้าง teams ครั้งแรกเท่านั้น)
 let teams = [];          // ทีมทั้งหมด (ดู ensureTeams)
 let viewTeam = 1;        // ทีมที่ดูอยู่ในเครื่องนี้ (0 = ทุกทีม)
+let coinUsage = [];      // การใช้เหรียญแยกทีม (ดู 38-coins.js)
 let newStoryHistory = [];   // ประวัติเรื่องเปิดใหม่ (ถาวร)
 let activity = [];       // ประวัติกิจกรรม (แชร์ทั้งทีม): [{id, who, text, at}]
 let activeTab = 'recurring';
